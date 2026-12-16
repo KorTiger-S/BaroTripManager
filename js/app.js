@@ -6,6 +6,7 @@ import { SEED, upgradeSaved } from './seed.js';
 import { h, svg } from './dom.js';
 import { drawEvents } from './eventmap.js';
 import { eventStops } from './geo.js';
+import { closePicker, openPicker } from './picker.js';
 import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
 import { describeChange } from './tree.js';
@@ -202,11 +203,11 @@ function renderMap(day, stops, next) {
 }
 
 function mapNote(stops, route, events) {
-  if (!stops.length) return '일정에 지도 검색어를 넣으면 지도가 나타납니다.';
+  if (!stops.length) return '일정에 장소를 넣으면 지도가 나타납니다.';
   if (!navigator.onLine) return '인터넷에 연결되면 지도가 나타납니다.';
   if (!events) return route.length > MAX_STOPS ? `장소가 많아 앞의 ${MAX_STOPS}곳만 표시합니다.` : '';
   const lost = stops.filter((s) => s.at === null).map((s) => `${s.n}번 ${s.item.title}`);
-  if (lost.length) return `위치를 찾지 못한 일정: ${lost.join(', ')}. 지도 검색어를 바꾸거나 좌표를 적어 주세요.`;
+  if (lost.length) return `위치를 찾지 못한 일정: ${lost.join(', ')}. 수정을 눌러 위치를 골라 주세요.`;
   return '선은 방문 순서이고 실제 도로가 아닙니다. 지도를 움직이거나 확대하려면 자동차 경로를 누르세요.';
 }
 
@@ -240,7 +241,7 @@ function itemRow(item, isNext, number) {
   const links = [];
   if (item.place) {
     links.push(h('a', {
-      href: placeUrl(item.place),
+      href: placeUrl(item),
       target: '_blank',
       rel: 'noopener',
       'aria-label': `${item.title} 지도`,
@@ -298,7 +299,7 @@ function renderTodos() {
 /* ---------- 대화상자 ---------- */
 
 // 저장을 누르면 onSave(form 값), 삭제를 누르면 onDelete를 부른다.
-function openDialog(id, values, { onSave, onDelete }) {
+function openDialog(id, values, { onSave, onDelete, onClose }) {
   const dialog = $(id);
   const form = dialog.querySelector('form');
   for (const [name, value] of Object.entries(values)) {
@@ -310,6 +311,7 @@ function openDialog(id, values, { onSave, onDelete }) {
   };
   dialog.returnValue = '';
   dialog.onclose = () => {
+    onClose?.();
     if (dialog.returnValue === 'delete') onDelete();
     if (dialog.returnValue === 'save') onSave(Object.fromEntries(new FormData(form)));
   };
@@ -323,10 +325,11 @@ function openItem(item = null) {
   form.querySelector('[data-act=delete]').hidden = !item;
   form.elements.day.replaceChildren(...trip.days.map((_, i) => new Option(`${i + 1}일차 ${short(dateOf(i))}`, i)));
   form.elements.kind.replaceChildren(...Object.entries(KINDS).map(([k, v]) => new Option(v, k)));
-  const { time, title, kind, note, place, url, route } = item ?? {
-    time: '', title: '', kind: 'see', note: '', place: '', url: '', route: true,
+  const { time, title, kind, note, place, coords, url, route } = item ?? {
+    time: '', title: '', kind: 'see', note: '', place: '', coords: '', url: '', route: true,
   };
-  openDialog('item-dialog', { day: from, time, title, kind, note, place, url, route }, {
+  openDialog('item-dialog', { day: from, time, title, kind, note, place, coords, url, route }, {
+    onClose: closePicker,
     onSave(values) {
       const to = Number(values.day);
       const edited = normalizeItem({ ...item, ...values, route: 'route' in values });
@@ -350,6 +353,21 @@ function openItem(item = null) {
         { message: '일정을 지웠습니다.', undo: true });
     },
   });
+  const known = knownPlaces();
+  openPicker({
+    at: place ? locate({ place, coords }) : null,
+    near: trip.spot,
+    start: known.findLast((k) => k.day === from)?.at,
+    known,
+  });
+}
+
+// 이 여행에 이미 쓴 장소. 같은 곳을 다시 넣을 때 검색하지 않고 고른다.
+function knownPlaces() {
+  const all = trip.days.flatMap((d, day) => d.items.map((item) => ({
+    day, name: item.place, detail: `${day + 1}일차 ${item.title}`, at: item.place && locate(item),
+  })));
+  return all.filter((p) => p.at);
 }
 
 for (const button of document.querySelectorAll('[data-mode]')) {

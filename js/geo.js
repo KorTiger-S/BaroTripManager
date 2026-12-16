@@ -11,6 +11,28 @@ export function parseCoords(text) {
   return Math.abs(at[0]) <= 85 && Math.abs(at[1]) <= 180 ? at : null;
 }
 
+// 저장할 때 쓰는 좌표 모양
+export const coordsText = ([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`;
+
+// 붙여 넣은 구글 지도 주소에서 이름과 좌표를 읽는다. 주소가 없는 글이면 null.
+// 휴대폰에서 공유한 짧은 주소(maps.app.goo.gl)에는 좌표가 없어서 at이 null이다.
+export function parseMapLink(text) {
+  const m = /^([\s\S]*?)\s*(https?:\/\/\S+)/.exec(text);
+  if (!m) return null;
+  let url;
+  try { url = new URL(m[2]); } catch { return null; }
+  if (!/(^|\.)(google(\.[a-z]{2,3}){1,2}|goo\.gl)$/.test(url.hostname)) return null;
+  const readable = (s) => {
+    try { return decodeURIComponent(s.replaceAll('+', ' ')); } catch { return ''; }
+  };
+  const named = /\/(?:place|search)\/([^/@]+)/.exec(url.pathname)?.[1];
+  const query = url.searchParams.get('q') ?? url.searchParams.get('query') ?? '';
+  const spot = /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(url.href) ?? /@(-?[\d.]+),(-?[\d.]+)/.exec(url.pathname);
+  const at = (spot && parseCoords(`${spot[1]},${spot[2]}`)) ?? parseCoords(query) ?? parseCoords(url.searchParams.get('ll') ?? '');
+  const name = [named ? readable(named) : '', query, m[1]].map((s) => s.trim()).find((s) => s && !parseCoords(s)) ?? '';
+  return { name, at };
+}
+
 export function project([lat, lon], zoom) {
   const size = TILE * 2 ** zoom;
   const sin = Math.sin((lat * Math.PI) / 180);
@@ -69,7 +91,7 @@ export function numberText(numbers) {
   return runs.map(([a, b]) => (a === b ? `${a}` : `${a}~${b}`)).join(', ');
 }
 
-function distanceKm([lat1, lon1], [lat2, lon2]) {
+export function distanceKm([lat1, lon1], [lat2, lon2]) {
   const rad = Math.PI / 180;
   const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2
     + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
@@ -77,9 +99,10 @@ function distanceKm([lat1, lon1], [lat2, lon2]) {
 }
 
 // 장소가 있는 일정에 순서대로 번호를 붙인다. 비행기로 오가는 먼 공항은 지도와 번호에서 뺀다.
+// locate(item)은 그 일정의 좌표를 돌려준다.
 // at은 좌표, undefined(찾는 중), null(못 찾음) 중 하나다.
 export function eventStops(items, locate) {
-  const all = items.filter((i) => i.place).map((item) => ({ item, at: locate(item.place) }));
+  const all = items.filter((i) => i.place).map((item) => ({ item, at: locate(item) }));
   const located = all.filter((s) => s.at);
   const near = (s) => located.filter((o) => distanceKm(s.at, o.at) <= FAR_KM).length;
   const hub = located.reduce((best, s) => (!best || near(s) >= near(best) ? s : best), null);

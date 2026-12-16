@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, isDate, mapEmbedUrl, nextItem, normalizeTrip, nowIn, resizeDays,
-  routeStops, sameTrip, sortItems, weekday,
+  normalizeItem, placeUrl, routeStops, sameTrip, sortItems, weekday,
 } from '../js/trip.js';
 import { PLACES, SEED, upgradeSaved } from '../js/seed.js';
-import { eventStops, fitView, groupPins, numberText, parseCoords, project, unproject } from '../js/geo.js';
+import { eventStops, fitView, groupPins, numberText, parseCoords, parseMapLink, project, unproject } from '../js/geo.js';
 import { parseForecast } from '../js/weather.js';
 
 const seed = () => normalizeTrip(SEED);
@@ -21,6 +21,7 @@ test('공유 링크로 보냈다가 되돌려도 내용이 같다', async () => 
   const trip = seed();
   trip.days[0].items[0].done = true;
   trip.todos[1].done = true;
+  trip.days[0].items[3].coords = '26.215147,127.684745';
   const code = await encodeTrip(trip);
   assert.match(code, /^[\w-]+$/);
   assert.ok(sameTrip(trip, await decodeTrip(code)));
@@ -107,7 +108,7 @@ test('예전에 저장한 일정은 차로 가지 않는 곳만 경로에서 한
 });
 
 test('시간별 번호: 나하공항부터 1번이고 먼 인천공항은 뺀다', () => {
-  const stops = seed().days.map((d) => eventStops(d.items, (p) => PLACES[p]));
+  const stops = seed().days.map((d) => eventStops(d.items, (i) => PLACES[i.place]));
   assert.deepEqual(stops[0].map((s) => [s.n, s.item.title]), [[1, '나하공항 도착'], [2, '렌트카 픽업'], [3, '저녁 식사']]);
   assert.ok(stops.flat().every((s) => s.at), '예시 일정의 장소는 모두 좌표가 있어야 한다');
   assert.deepEqual(eventStops([{ place: 'a' }, { place: '' }, { place: 'b' }], () => undefined).map((s) => s.n), [1, 2]);
@@ -131,4 +132,27 @@ test('경로 정보가 없는 예전 공유 링크도 열린다', async () => {
   const code = Buffer.from(await new Response(stream).arrayBuffer()).toString('base64url');
   const trip = await decodeTrip(code);
   assert.deepEqual([trip.days[0].zoom, trip.days[0].items[0].route], [0, true]);
+});
+
+test('고른 위치: 잘못된 값은 버리고, 경로와 지도 주소에 쓴다', () => {
+  const picked = normalizeItem({ title: 'a', place: '식당 A', coords: ' 26.2, 127.6845 ' });
+  assert.equal(picked.coords, '26.200000,127.684500');
+  assert.equal(normalizeItem({ title: 'a', place: 'b', coords: '99,200' }).coords, '');
+  assert.equal(normalizeItem({ title: 'a', coords: '26.2,127.6' }).place, '26.200000,127.600000');
+  assert.deepEqual(routeStops([picked, { place: 'X', coords: '', route: true }]), ['26.200000,127.684500', 'X']);
+  assert.equal(decodeURIComponent(placeUrl(picked)), 'https://www.google.com/maps/search/식당 A/@26.200000,127.684500,17z');
+  assert.equal(new URL(placeUrl({ place: 'A&B', coords: '' })).searchParams.get('query'), 'A&B');
+  const bare = normalizeItem({ title: 'a', coords: '26.2,127.6' });
+  assert.equal(new URL(placeUrl(bare)).searchParams.get('query'), '26.200000,127.600000');
+});
+
+test('구글 지도 주소에서 이름과 좌표를 읽는다', () => {
+  const place = 'https://www.google.com/maps/place/%EC%8A%88%EB%A6%AC%EC%84%B1/@26.2170,127.7170,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d26.2172!4d127.7195!16s';
+  assert.deepEqual(parseMapLink(place), { name: '슈리성', at: [26.2172, 127.7195] });
+  assert.deepEqual(parseMapLink('https://www.google.co.kr/maps/@26.2,127.7,15z'), { name: '', at: [26.2, 127.7] });
+  assert.deepEqual(parseMapLink('https://maps.google.com/?q=26.2,127.7'), { name: '', at: [26.2, 127.7] });
+  assert.deepEqual(parseMapLink('이치란 나하 https://maps.app.goo.gl/AbC123'), { name: '이치란 나하', at: null });
+  for (const other of ['슈리성', '26.2, 127.7', 'https://example.com/maps/@26.2,127.7,15z', 'https://notgoogle.com/maps/@1,2,3z', 'https://']) {
+    assert.equal(parseMapLink(other), null, other);
+  }
 });

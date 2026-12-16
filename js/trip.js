@@ -1,4 +1,5 @@
 // 화면과 무관한 일정 데이터 로직. 브라우저와 node 테스트에서 함께 쓴다.
+import { coordsText, parseCoords } from './geo.js';
 
 export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유' };
 export const ZOOMS = { 0: '자동', 9: '섬 전체', 10: '여러 도시', 12: '한 도시', 14: '동네' };
@@ -38,13 +39,16 @@ export const weekday = (date) => '일월화수목금토'[new Date(`${date}T00:00
 export const newDay = () => ({ id: crypto.randomUUID(), title: '', note: '', zoom: 0, items: [] });
 
 export function normalizeItem(raw = {}) {
+  const at = parseCoords(text(raw.coords, 40));
+  const coords = at ? coordsText(at) : ''; // 지도에서 고른 위치. 없으면 place로 찾는다.
   return {
     id: keepId(raw.id),
     time: /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time) ? raw.time : '',
     title: text(raw.title, 120) || '제목 없음',
     note: text(raw.note, 2000),
     kind: Object.hasOwn(KINDS, raw.kind) ? raw.kind : 'free',
-    place: text(raw.place, 200),
+    place: text(raw.place, 200) || coords,
+    coords,
     url: safeUrl(text(raw.url, 1000)),
     done: Boolean(raw.done),
     route: raw.route === undefined || Boolean(raw.route),
@@ -100,9 +104,9 @@ export function nowIn(timeZone, at = new Date()) {
   return { date, time };
 }
 
-// 하루 경로에 들어갈 장소. 같은 곳이 이어지면 한 번만 센다.
+// 하루 경로에 들어갈 장소. 고른 위치가 있으면 이름 대신 좌표를 쓴다. 같은 곳이 이어지면 한 번만 센다.
 export function routeStops(items) {
-  return items.filter((i) => i.place && i.route).map((i) => i.place).filter((p, i, all) => p !== all[i - 1]);
+  return items.filter((i) => i.place && i.route).map((i) => i.coords || i.place).filter((p, i, all) => p !== all[i - 1]);
 }
 
 // API 키 없이 쓰는 구글 지도 삽입 주소. 구글이 문서로 보장하는 방식은 아니다.
@@ -124,10 +128,15 @@ export function mapBaseUrl([lat, lon], zoom) {
   return `https://www.google.com/maps?${query}`;
 }
 
-export const placeUrl = (place) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: place })}`;
+const searchUrl = (query) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query })}`;
+
+// 고른 위치가 있으면 그 근처에서 이름을 찾는다.
+export const placeUrl = ({ place, coords }) => (coords && !parseCoords(place)
+  ? `https://www.google.com/maps/search/${encodeURIComponent(place)}/@${coords},17z`
+  : searchUrl(coords || place));
 
 export function directionsUrl(stops) {
-  if (stops.length === 1) return placeUrl(stops[0]);
+  if (stops.length === 1) return searchUrl(stops[0]);
   const used = stops.slice(0, MAX_STOPS);
   const query = new URLSearchParams({ api: 1, travelmode: 'driving', origin: used[0], destination: used.at(-1) });
   if (used.length > 2) query.set('waypoints', used.slice(1, -1).join('|'));
@@ -137,7 +146,7 @@ export function directionsUrl(stops) {
 // 공유 링크: 키 이름과 id를 뺀 배열을 압축해 주소 뒤(#t=)에 붙인다.
 const pack = (t) => [
   1, t.title, t.start, t.spot ? [t.spot.name, t.spot.lat, t.spot.lon] : 0,
-  t.days.map((d) => [d.title, d.note, d.items.map((i) => [i.time, i.title, i.note, i.kind, i.place, i.url, i.done ? 1 : 0, i.route ? 1 : 0]), d.zoom]),
+  t.days.map((d) => [d.title, d.note, d.items.map((i) => [i.time, i.title, i.note, i.kind, i.place, i.url, i.done ? 1 : 0, i.route ? 1 : 0, i.coords]), d.zoom]),
   t.todos.map((x) => [x.text, x.done ? 1 : 0]),
 ];
 
@@ -150,8 +159,8 @@ function unpack(p) {
     days: list(days).map((d) => ({
       title: d?.[0], note: d?.[1], zoom: d?.[3],
       items: list(d?.[2]).map((i) => {
-        const [time, t, note, kind, place, url, done, route] = list(i);
-        return { time, title: t, note, kind, place, url, done, route };
+        const [time, t, note, kind, place, url, done, route, coords] = list(i);
+        return { time, title: t, note, kind, place, url, done, route, coords };
       }),
     })),
     todos: list(todos).map((t) => ({ text: t?.[0], done: t?.[1] })),

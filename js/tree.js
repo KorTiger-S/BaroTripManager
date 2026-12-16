@@ -72,7 +72,7 @@ export function toTree(trip, prev = {}) {
     tree.days[id] = { ...day, pos };
     if (items.length) {
       tree.days[id].items = Object.fromEntries(withPos(items, prev?.days?.[id]?.items)
-        .map(([{ id: itemId, ...item }, itemPos]) => [itemId, { ...item, pos: itemPos }]));
+        .map(([{ id: itemId, coords, ...item }, itemPos]) => [itemId, { ...item, ...(coords && { coords }), pos: itemPos }]));
     }
   }
   if (trip.todos.length) {

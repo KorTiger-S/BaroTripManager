@@ -82,3 +82,16 @@ test('변경 설명', () => {
   assert.equal(of((t) => { t.todos.shift(); }), '할 일 삭제: 국제운전면허증 준비');
   assert.match(of((t) => { t.days[0].items = []; }), /^1일차 일정 삭제: .+ 외 3건$/);
 });
+
+test('고른 위치가 없는 일정은 좌표 칸을 만들지 않고, 지우면 칸도 지운다', () => {
+  const trip = normalizeTrip(SEED);
+  const tree = toTree(trip);
+  assert.ok(!JSON.stringify(tree).includes('coords'));
+  const next = structuredClone(trip);
+  next.days[0].items[0].coords = '26.200000,127.600000';
+  const patch = diffTree(tree, toTree(next, tree));
+  assert.deepEqual(Object.values(patch), ['26.200000,127.600000']);
+  const moved = applyPatch(tree, patch);
+  assert.equal(fromTree(moved).days[0].items[0].coords, '26.200000,127.600000');
+  assert.deepEqual(Object.values(diffTree(moved, toTree(trip, moved))), [null]);
+});

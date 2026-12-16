@@ -350,13 +350,37 @@ dialog {
 }
 dialog::backdrop { background: rgb(10 18 24 / .6); }
 dialog form { display: grid; gap: 14px; }
-dialog label { display: grid; gap: 4px; font-size: .9375rem; font-weight: 600; }
+dialog label { display: grid; align-content: start; gap: 4px; font-size: .9375rem; font-weight: 600; }
 dialog label > * { font-size: 1rem; font-weight: 400; }
 dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; font-weight: 400; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--link); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* 장소 고르기 */
+.place { display: grid; gap: 6px; }
+.place-search { display: flex; gap: 8px; }
+.place-search input { flex: 1; min-width: 0; }
+.place-results:empty { display: none; }
+.place-results { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.place-results li + li { border-top: 1px solid var(--line); }
+.place-results button { display: grid; width: 100%; min-height: 44px; padding: 8px 12px; background: none; border: 0; text-align: left; }
+.place-results button:focus-visible { outline-offset: -3px; }
+.place-results span { color: var(--soft); font-size: .875rem; }
+.place-map { position: relative; height: 240px; overflow: hidden; background: var(--line); border-radius: 10px; }
+#place-base iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#place-base iframe.loading:not(:first-child) { visibility: hidden; }
+/* 구글 로고와 저작권 표시 줄은 가리지 않는다. */
+#place-pan { position: absolute; inset: 0 0 24px; cursor: grab; touch-action: none; }
+#place-pan:active { cursor: grabbing; }
+#place-pan:focus-visible { outline-offset: -3px; }
+#place-open { position: absolute; top: 8px; left: 8px; width: 132px; height: 38px; }
+.place-pin { position: absolute; top: 50%; left: 50%; width: 30px; height: 40px; transform: translate(-50%, -100%); pointer-events: none; }
+.place-pin path { fill: #0b4a94; stroke: #fff; stroke-width: 2; }
+.place-pin circle { fill: #fff; }
+.place-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.place-zoom button { width: 44px; height: 44px; padding: 0; background: #fff; color: #15222c; border: 1px solid #cdd6dc; border-radius: 10px; font-size: 1.375rem; line-height: 1; }
 .hint { color: var(--soft); font-size: .9375rem; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dialog-actions { position: sticky; z-index: 1; bottom: -20px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -20px -20px; padding: 12px 20px 20px; background: var(--card); }
 
 footer {
   max-width: 1080px;

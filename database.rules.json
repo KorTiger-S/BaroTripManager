@@ -28,6 +28,7 @@
                   "note": { ".validate": "newData.isString() && newData.val().length <= 2000" },
                   "kind": { ".validate": "newData.isString() && newData.val().length <= 10" },
                   "place": { ".validate": "newData.isString() && newData.val().length <= 200" },
+                  "coords": { ".validate": "newData.isString() && newData.val().matches(/^-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}$/)" },
                   "url": { ".validate": "newData.isString() && newData.val().length <= 10000" },
                   "done": { ".validate": "newData.isBoolean()" },
                   "route": { ".validate": "newData.isBoolean()" },

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://photon.komoot.io https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0b4a94">
@@ -89,7 +89,7 @@
       <button type="button" id="leave" class="quiet room-only">공유 일정에서 나가기</button>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
     </div>
-    <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, 장소 검색: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
   </footer>
 
   <dialog id="item-dialog" aria-labelledby="item-heading">
@@ -100,10 +100,33 @@
         <label>시간<input type="time" name="time"></label>
       </div>
       <label>제목<input name="title" maxlength="120" required autocomplete="off"></label>
-      <label>종류<select name="kind"></select></label>
-      <label>메모<textarea name="note" rows="4" maxlength="2000"></textarea></label>
-      <label>지도 검색어<input name="place" maxlength="200" autocomplete="off" placeholder="장소 이름 또는 좌표(26.2064, 127.6511)"></label>
+      <div class="place">
+        <label for="place">장소</label>
+        <div class="place-search">
+          <input id="place" name="place" maxlength="3000" autocomplete="off" enterkeyhint="search" placeholder="이름 또는 구글 지도 주소">
+          <button type="button" id="place-find" class="quiet">찾기</button>
+        </div>
+        <input type="hidden" id="place-coords" name="coords">
+        <p id="place-note" class="hint" role="status"></p>
+        <ul id="place-results" class="place-results"></ul>
+        <div id="place-map" class="place-map" hidden>
+          <div id="place-base"></div>
+          <div id="place-pan" tabindex="0" role="group" aria-label="위치 맞추기. 끌거나 화살표 키로 지도를 움직입니다"></div>
+          <a id="place-open" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
+          <svg class="place-pin" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z"/><circle cx="15" cy="14" r="5"/></svg>
+          <div class="place-zoom">
+            <button type="button" id="place-in" aria-label="지도 확대">+</button>
+            <button type="button" id="place-out" aria-label="지도 축소">−</button>
+          </div>
+        </div>
+        <div class="links">
+          <button type="button" id="place-manual">지도에서 직접 고르기</button>
+          <a id="place-web" target="_blank" rel="noopener" hidden>구글 지도에서 보기</a>
+        </div>
+      </div>
       <label class="check"><input type="checkbox" name="route">자동차 경로에 넣기</label>
+      <label>종류<select name="kind"></select></label>
+      <label>메모<textarea name="note" rows="3" maxlength="2000"></textarea></label>
       <label>관련 링크<input type="url" name="url" autocomplete="off" placeholder="https://"></label>
       <div class="dialog-actions">
         <button type="button" data-act="delete" class="danger">삭제</button>
