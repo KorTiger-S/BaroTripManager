@@ -8,6 +8,8 @@ import { drawEvents } from './eventmap.js';
 import { eventStops } from './geo.js';
 import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
+import { describeChange } from './tree.js';
+import { ROOM_ID, cachedRoom, canSync, openRoom } from './sync.js';
 
 const STORE = 'baro-trip:v1';
 const ZONE = 'Asia/Tokyo';
@@ -26,6 +28,7 @@ function readSaved() {
 let saved = readSaved();
 let trip = saved ?? normalizeTrip(SEED);
 let forecast = null;
+let room = null; // 전용 링크로 함께 보는 중이면 sync.js의 방, 아니면 null
 let selected = initialDay();
 
 function initialDay() {
@@ -51,6 +54,14 @@ function persist() {
 
 // next가 null이면 처음 일정으로 되돌린다.
 function commit(next, { message = '', undo = false, day = selected } = {}) {
+  if (room) {
+    const text = describeChange(trip, next);
+    selected = day;
+    const reverse = room.save(next, text);
+    render();
+    if (message) toast(message, undo && reverse ? () => room?.push(reverse, `되돌림: ${text}`) : null);
+    return;
+  }
   const before = { trip, saved, selected };
   const apply = (state) => {
     const spotChanged = JSON.stringify(state.trip.spot) !== JSON.stringify(trip.spot);
@@ -85,6 +96,7 @@ function toast(message, undo = null) {
 /* ---------- 화면 ---------- */
 
 function render() {
+  if (document.body.classList.contains('waiting')) return;
   const focusKey = document.activeElement?.dataset?.key;
   selected = Math.min(selected, trip.days.length - 1);
   renderHeader();
@@ -319,18 +331,22 @@ function openItem(item = null) {
       const to = Number(values.day);
       const edited = normalizeItem({ ...item, ...values, route: 'route' in values });
       change((t) => {
-        const target = t.days[to];
-        if (item && to === from) {
-          target.items = target.items.map((i) => (i.id === item.id ? edited : i));
-        } else {
-          t.days[from].items = t.days[from].items.filter((i) => i.id !== item?.id);
-          target.items.push(edited);
+        // 창을 열어 둔 사이 일행이 고친 값은 살리고, 내가 바꾼 칸만 적용한다.
+        const latest = (item && find(t, item.id)) ?? edited;
+        const mine = Object.entries(edited).filter(([k, v]) => v !== item?.[k]);
+        const result = { ...latest, ...Object.fromEntries(mine) };
+        const target = t.days[Math.min(to, t.days.length - 1)];
+        const at = target.items.findIndex((i) => i.id === result.id);
+        if (at >= 0) target.items[at] = result;
+        else {
+          for (const d of t.days) d.items = d.items.filter((i) => i.id !== result.id);
+          target.items.push(result);
         }
         target.items = sortItems(target.items);
       }, { message: item ? '일정을 고쳤습니다.' : '일정을 추가했습니다.', day: to });
     },
     onDelete() {
-      change((t) => { t.days[from].items = t.days[from].items.filter((i) => i.id !== item.id); },
+      change((t) => { for (const d of t.days) d.items = d.items.filter((i) => i.id !== item.id); },
         { message: '일정을 지웠습니다.', undo: true });
     },
   });
@@ -377,7 +393,7 @@ $('todo-form').onsubmit = (event) => {
 
 $('share').onclick = async () => {
   const base = location.origin + location.pathname;
-  const url = sameTrip(trip, normalizeTrip(SEED)) ? base : `${base}#t=${await encodeTrip(trip)}`;
+  const url = room ? `${base}#r=${room.id}` : sameTrip(trip, normalizeTrip(SEED)) ? base : `${base}#t=${await encodeTrip(trip)}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
       await navigator.share({ title: trip.title, url });
@@ -388,7 +404,7 @@ $('share').onclick = async () => {
   }
   try {
     await navigator.clipboard.writeText(url);
-    toast('공유 링크를 복사했습니다.');
+    toast(room ? '초대 링크를 복사했습니다. 링크를 받은 사람은 누구나 보고 고칠 수 있습니다.' : '공유 링크를 복사했습니다.');
   } catch {
     toast('링크를 복사하지 못했습니다. 파일로 저장해서 보내 주세요.');
   }
@@ -417,7 +433,7 @@ $('reset').onclick = () => commit(null, { message: '처음 일정으로 되돌�
 async function receiveShared() {
   if (!location.hash.startsWith('#t=')) return;
   const code = location.hash.slice(3);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + (room ? `#r=${room.id}` : ''));
   let incoming;
   try {
     incoming = await decodeTrip(code);
@@ -426,12 +442,117 @@ async function receiveShared() {
     return;
   }
   const accept = () => commit(incoming, { message: '공유받은 일정을 불러왔습니다.', undo: true, day: 0 });
-  if (!saved || sameTrip(saved, incoming)) {
+  if (!room && (!saved || sameTrip(saved, incoming))) {
     accept();
     return;
   }
-  $('incoming-text').textContent = `"${incoming.title}" 일정으로 바뀌고, 이 기기에서 고친 내용은 사라집니다.`;
+  $('incoming-text').textContent = room
+    ? `일행과 함께 보는 일정이 모두에게 "${incoming.title}" 일정으로 바뀝니다.`
+    : `"${incoming.title}" 일정으로 바뀌고, 이 기기에서 고친 내용은 사라집니다.`;
   openDialog('incoming-dialog', {}, { onSave: accept });
+}
+
+/* ---------- 함께 고치기 ---------- */
+
+function showStatus(status, unsent) {
+  document.body.classList.toggle('waiting', status === 'loading');
+  $('sync-status').textContent = {
+    loading: '',
+    live: unsent ? '저장하는 중' : '일행과 함께 고치는 중',
+    offline: unsent ? `연결되면 ${unsent}건을 저장합니다` : '오프라인, 마지막으로 받은 일정입니다',
+    gone: '',
+  }[status];
+}
+
+function joinRoom(id) {
+  if (room?.id === id) return;
+  room?.leave();
+  const mine = cachedRoom()?.id === id ? null : saved;
+  let first = true;
+  document.body.classList.add('in-room');
+  room = openRoom(id, {
+    onStatus(status, unsent) {
+      showStatus(status, unsent);
+      if (status !== 'gone') return;
+      leaveRoom();
+      toast('공유 일정을 찾을 수 없습니다. 초대 링크를 다시 확인해 주세요.');
+    },
+    onTrip(next) {
+      const spotChanged = first || JSON.stringify(next.spot) !== JSON.stringify(trip.spot);
+      trip = next;
+      if (first) selected = initialDay();
+      document.body.classList.remove('waiting');
+      render();
+      if (spotChanged) refreshForecast();
+      if (first && mine && !sameTrip(mine, next)) offerMine(mine);
+      first = false;
+    },
+    onReject: () => toast('저장할 수 없는 내용이라 되돌렸습니다.'),
+  });
+  if (location.hash !== `#r=${id}`) history.replaceState(null, '', `${location.pathname}#r=${id}`);
+}
+
+function leaveRoom() {
+  room = null;
+  trip = saved ?? normalizeTrip(SEED);
+  selected = initialDay();
+  document.body.classList.remove('in-room', 'waiting');
+  $('sync-status').textContent = '';
+  history.replaceState(null, '', location.pathname);
+  render();
+  refreshForecast();
+}
+
+// 초대 링크를 열기 전에 이 기기에서 따로 고친 일정이 있으면 한 번 물어본다.
+function offerMine(mine) {
+  openDialog('mine-dialog', {}, {
+    onSave: () => commit(mine, { message: '내 일정으로 바꿨습니다.', undo: true, day: 0 }),
+  });
+}
+
+$('leave').onclick = () => {
+  if (room.unsent()) {
+    toast('아직 저장하지 못한 내용이 있습니다. 인터넷에 연결된 뒤 다시 눌러 주세요.');
+    return;
+  }
+  room.leave();
+  leaveRoom();
+  toast('공유 일정에서 나왔습니다. 초대 링크로 다시 들어올 수 있습니다.');
+};
+
+const when = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: ZONE, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+$('history').onclick = async () => {
+  const dialog = $('history-dialog');
+  const show = (...nodes) => $('history-list').replaceChildren(...nodes);
+  show(h('li', {}, '불러오는 중'));
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.showModal();
+  try {
+    const entries = await room.history();
+    show(...(entries.length ? entries : [null]).map((entry) => (entry ? h('li', {},
+      h('div', {}, h('time', {}, when.format(entry.at)), h('p', {}, entry.text)),
+      h('button', {
+        type: 'button',
+        className: 'remove',
+        'aria-label': `${entry.text} 되돌리기`,
+        onclick: () => {
+          room?.push(entry.undo, `되돌림: ${entry.text}`.slice(0, 200));
+          dialog.close();
+          toast('되돌렸습니다.');
+        },
+      }, '되돌리기')) : h('li', {}, '아직 고친 내용이 없습니다.'))));
+  } catch {
+    show(h('li', {}, '기록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'));
+  }
+};
+
+function openLink() {
+  const id = /^#r=(.+)$/.exec(location.hash)?.[1];
+  if (canSync && id && ROOM_ID.test(id)) joinRoom(id);
+  else receiveShared();
 }
 
 /* ---------- 시작 ---------- */
@@ -442,14 +563,18 @@ async function refreshForecast() {
 }
 
 render();
-receiveShared();
 refreshForecast();
+const opened = location.hash;
+if (canSync && cachedRoom() && !opened.startsWith('#r=')) joinRoom(cachedRoom().id);
+if (opened.startsWith('#t=')) history.replaceState(null, '', location.pathname + opened);
+openLink();
 
-addEventListener('hashchange', receiveShared);
+addEventListener('hashchange', openLink);
 // 다른 탭에서 고친 내용을 따라간다.
 addEventListener('storage', ({ key }) => {
   if (key !== STORE && key !== null) return;
   saved = readSaved();
+  if (room) return;
   trip = saved ?? normalizeTrip(SEED);
   render();
 });

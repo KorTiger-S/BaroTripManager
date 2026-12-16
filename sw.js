@@ -3,6 +3,7 @@ const CACHE = 'baro-trip-v1';
 const FILES = [
   './', 'css/style.css', 'js/app.js', 'js/trip.js', 'js/seed.js', 'js/weather.js',
   'js/dom.js', 'js/geo.js', 'js/places.js', 'js/eventmap.js',
+  'js/config.js', 'js/sync.js', 'js/tree.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png',
 ];
 

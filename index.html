@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://photon.komoot.io; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://photon.komoot.io https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0b4a94">
@@ -20,6 +20,7 @@
       <div class="sign-main">
         <h1 id="trip-title"></h1>
         <p id="trip-dates"></p>
+        <p id="sync-status" class="sync-status" role="status"></p>
       </div>
       <p id="dday" class="dday"></p>
       <div class="sign-actions">
@@ -29,6 +30,8 @@
       </div>
     </div>
   </header>
+
+  <p id="waiting" class="waiting-text">공유 일정을 불러오는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.</p>
 
   <nav id="days" class="days" aria-label="날짜 선택"></nav>
 
@@ -76,11 +79,14 @@
   </main>
 
   <footer>
-    <p>고친 내용은 이 기기의 브라우저에만 저장됩니다. 일행에게 보내려면 다시 공유해 주세요.</p>
+    <p class="solo-only">고친 내용은 이 기기의 브라우저에만 저장됩니다. 일행에게 보내려면 다시 공유해 주세요.</p>
+    <p class="room-only">고친 내용은 초대 링크를 가진 모두에게 바로 보입니다. 링크를 아는 사람은 누구나 고칠 수 있으니 일행에게만 보내세요.</p>
     <div class="foot-actions">
+      <button type="button" id="history" class="quiet room-only">변경 기록</button>
       <button type="button" id="export" class="quiet">파일로 저장</button>
       <button type="button" id="import" class="quiet">파일 불러오기</button>
-      <button type="button" id="reset" class="quiet">처음 일정으로 되돌리기</button>
+      <button type="button" id="reset" class="quiet solo-only">처음 일정으로 되돌리기</button>
+      <button type="button" id="leave" class="quiet room-only">공유 일정에서 나가기</button>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
     </div>
     <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
@@ -144,6 +150,23 @@
         <button value="save" class="primary">불러오기</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="mine-dialog" aria-labelledby="mine-heading">
+    <form method="dialog">
+      <h2 id="mine-heading">이 기기에서 따로 고친 일정이 있습니다</h2>
+      <p>보통은 공유 일정을 그대로 보면 됩니다. 내 일정으로 바꾸면 일행 모두의 일정이 바뀝니다.</p>
+      <div class="dialog-actions">
+        <button value="save" class="quiet">내 일정으로 바꾸기</button>
+        <button type="button" data-act="cancel" class="primary" autofocus>공유 일정 보기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="history-dialog" aria-labelledby="history-heading">
+    <h2 id="history-heading">변경 기록</h2>
+    <ul id="history-list" class="history"></ul>
+    <div class="dialog-actions"><button type="button" class="quiet">닫기</button></div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>

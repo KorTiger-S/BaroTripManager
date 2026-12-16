@@ -69,6 +69,12 @@ button { cursor: pointer; }
 }
 .sign h1 { font-size: clamp(1.4rem, 5.5vw, 2.1rem); line-height: 1.25; font-weight: 800; text-wrap: balance; }
 .sign-main p { font-variant-numeric: tabular-nums; }
+.sync-status { font-size: .9375rem; }
+.sync-status:empty { display: none; }
+.waiting-text { display: none; max-width: 1080px; margin: 0 auto; padding: 32px var(--pad); }
+.waiting .waiting-text { display: block; }
+.waiting :is(.days, main, footer, .sign-actions, .sign-main, .dday) { display: none; }
+body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .dday { font-size: clamp(1.7rem, 7vw, 2.7rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sign-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 20px; }
 .sign-actions > * {
@@ -305,6 +311,10 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 }
 .todo-form { display: flex; gap: 8px; margin-top: 14px; }
 .todo-form input { flex: 1; min-width: 0; }
+
+.history { margin: 12px 0; }
+.history li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.history time { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
 
 .primary, .quiet, .danger {
   min-height: 44px;

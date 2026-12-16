@@ -45,7 +45,7 @@ export function normalizeItem(raw = {}) {
     note: text(raw.note, 2000),
     kind: Object.hasOwn(KINDS, raw.kind) ? raw.kind : 'free',
     place: text(raw.place, 200),
-    url: safeUrl(raw.url),
+    url: safeUrl(text(raw.url, 1000)),
     done: Boolean(raw.done),
     route: raw.route === undefined || Boolean(raw.route),
   };

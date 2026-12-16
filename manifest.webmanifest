@@ -2,7 +2,6 @@
   "name": "바로트립 여행 일정",
   "short_name": "바로트립",
   "lang": "ko",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#eef2f4",

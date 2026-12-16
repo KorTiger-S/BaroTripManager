@@ -1,6 +1,6 @@
 import { REVISION } from './trip.js';
 
-// 처음 열었을 때 보이는 예시 일정. 이 저장소는 공개되어 있으니 실제 일정은 적지 않는다.
+// 초대 링크 없이 열었을 때 보이는 예시. 이 저장소는 공개되어 있으니 실제 일정은 적지 않는다.
 export const SEED = {
   title: '예시: 오키나와 2박 3일',
   start: '2027-03-01',
@@ -9,7 +9,7 @@ export const SEED = {
     {
       title: '나하 도착',
       zoom: 12,
-      note: '둘러보기용 예시입니다.',
+      note: '둘러보기용 예시입니다. 초대 링크를 받았다면 그 링크로 열어 주세요.',
       items: [
         { time: '11:00', kind: 'move', title: '인천공항 출발', place: '인천국제공항 제1여객터미널', route: false },
         { time: '14:00', kind: 'move', title: '나하공항 도착', place: '那覇空港 国際線ターミナル' },
@@ -44,7 +44,7 @@ export const SEED = {
   ],
 };
 
-// 기본 일정에 나오는 장소의 좌표(위도, 경도). 구글 지도 기준이다.
+// 자주 쓰는 장소의 좌표(위도, 경도). 구글 지도 기준이다.
 export const PLACES = {
   '인천국제공항 제1여객터미널': [37.449076, 126.451809],
   '那覇空港': [26.206398, 127.651119],
@@ -60,17 +60,11 @@ export const PLACES = {
   '琉の国 本店 本部町': [26.674895, 127.891339],
 };
 
-// 예전에 저장한 일정에 나중에 생긴 장소와 경로 정보를 채운다. 사용자가 적은 장소는 그대로 둔다.
+const NOT_BY_CAR = new Set(['인천국제공항 제1여객터미널', 'オキちゃん劇場']);
+
+// 예전에 저장한 일정에는 자동차 경로에 넣을지가 적혀 있지 않다. 차로 가지 않는 곳만 뺀다.
 export function upgradeSaved(raw) {
   if (raw?.rev >= REVISION) return raw;
-  const known = SEED.days.flatMap((d) => d.items);
-  for (const day of raw?.days ?? []) {
-    day.zoom ??= SEED.days.find((d) => d.title === day.title)?.zoom;
-    for (const item of day.items ?? []) {
-      const match = known.find((i) => i.title === item.title);
-      if (item.route === undefined || !item.place) item.route = match?.route ?? true;
-      item.place ||= match?.place ?? '';
-    }
-  }
+  for (const item of (raw?.days ?? []).flatMap((d) => d.items ?? [])) item.route ??= !NOT_BY_CAR.has(item.place);
   return raw;
 }

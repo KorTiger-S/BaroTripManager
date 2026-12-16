@@ -92,18 +92,18 @@ test('지도 주소', () => {
   assert.deepEqual([dir.get('origin'), dir.get('waypoints'), dir.get('destination')], ['A', 'B|C', 'D']);
 });
 
-test('예전에 저장한 일정에 장소와 경로를 한 번만 채운다', () => {
-  const old = structuredClone(SEED);
-  for (const d of old.days) {
-    delete d.zoom;
-    for (const i of d.items) { delete i.route; if (i.title.startsWith('렌트카')) delete i.place; }
-  }
-  old.days[0].items.push({ title: '내가 넣은 곳', place: 'X' });
-  const trip = normalizeTrip(upgradeSaved(old));
-  assert.deepEqual(routeStops(trip.days[0].items), ['那覇空港 国際線ターミナル', 'マリオレンタカー 那覇空港店', '那覇 国際通り', 'X']);
-  assert.equal(trip.days[1].zoom, 9);
-  trip.days[0].items[2].place = '';
-  assert.equal(normalizeTrip(upgradeSaved(structuredClone(trip))).days[0].items[2].place, '');
+test('예전에 저장한 일정은 차로 가지 않는 곳만 경로에서 한 번 뺀다', () => {
+  const trip = normalizeTrip(upgradeSaved({
+    start: '2027-03-01',
+    days: [{ items: [
+      { time: '11:00', title: '인천', place: '인천국제공항 제1여객터미널' },
+      { time: '14:00', title: '나하공항 도착', place: '那覇空港' },
+      { time: '16:00', title: '내가 넣은 곳', place: 'X' },
+    ] }],
+  }));
+  assert.deepEqual(routeStops(trip.days[0].items), ['那覇空港', 'X']);
+  trip.days[0].items[0].route = true;
+  assert.equal(normalizeTrip(upgradeSaved(structuredClone(trip))).days[0].items[0].route, true);
 });
 
 test('시간별 번호: 나하공항부터 1번이고 먼 인천공항은 뺀다', () => {
