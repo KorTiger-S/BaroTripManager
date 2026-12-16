@@ -34,15 +34,14 @@
 
   <main>
     <section class="day" aria-labelledby="day-title">
-      <div class="day-head">
-        <div>
-          <p id="day-date" class="day-date"></p>
-          <h2 id="day-title"></h2>
-        </div>
-        <button type="button" id="edit-day" class="quiet">이 날 수정</button>
-      </div>
+      <p id="day-date" class="day-date"></p>
+      <h2 id="day-title"></h2>
       <p id="weather" class="weather"></p>
       <p id="day-note" class="day-note"></p>
+      <div class="day-actions">
+        <button type="button" id="add-item" class="primary">일정 추가</button>
+        <button type="button" id="edit-day" class="quiet">제목·메모 수정</button>
+      </div>
     </section>
 
     <section id="route" class="route" aria-label="이 날의 지도">
@@ -56,13 +55,13 @@
         <div id="map-pins"></div>
       </div>
       <p id="map-note" class="hint"></p>
+      <label id="zoom-field" class="zoom-field">지도 범위<select id="zoom"></select></label>
       <a id="directions" target="_blank" rel="noopener">구글 지도에서 길찾기</a>
     </section>
 
     <section class="plan" aria-label="일정">
       <ol id="timeline" class="timeline"></ol>
       <p id="empty" class="empty">아직 일정이 없습니다. 첫 일정을 추가해 보세요.</p>
-      <button type="button" id="add-item" class="primary">일정 추가</button>
     </section>
 
     <aside id="todos" class="todos" aria-labelledby="todo-title" tabindex="-1">
@@ -113,7 +112,6 @@
       <h2 id="day-heading"></h2>
       <label>제목<input name="title" maxlength="80" autocomplete="off"></label>
       <label>메모<textarea name="note" rows="3" maxlength="500"></textarea></label>
-      <label>자동차 경로 지도의 범위<select name="zoom"></select></label>
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" class="primary">저장</button>

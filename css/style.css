@@ -143,8 +143,7 @@ main {
   .todos { grid-area: todos; margin-top: 8px; }
 }
 
-.day-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
-.day-head .quiet { flex: none; }
+.day-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .day-date { color: var(--soft); }
 h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balance; }
 .weather { margin-top: 6px; font-variant-numeric: tabular-nums; }
@@ -201,6 +200,8 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .pin-label b { color: #0b4a94; font-weight: 800; }
 .route a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; text-underline-offset: 3px; }
 .hint:empty { display: none; }
+.zoom-field { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-weight: 600; }
+.zoom-field select { width: auto; background: var(--card); font-weight: 400; }
 .map + .hint { margin-top: 8px; }
 
 /* 일정: 중앙선이 있는 도로 */
@@ -384,6 +385,6 @@ noscript { display: block; padding: 24px var(--pad); }
   html { scroll-behavior: auto; }
 }
 @media print {
-  .days, .sign-actions, .links, .route, footer, .todo-form, .remove, #edit-day, #add-item, .toast { display: none !important; }
+  .days, .sign-actions, .links, .route, footer, .todo-form, .remove, .day-actions, .toast { display: none !important; }
   .sign-face, .stop::before, .marker::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

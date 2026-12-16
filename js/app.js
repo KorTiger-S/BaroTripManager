@@ -174,6 +174,8 @@ function renderMap(day, stops, next) {
   $('map').hidden = !usable;
   $('map').classList.toggle('events', events);
   $('map-note').textContent = mapNote(stops, route, events);
+  $('zoom-field').hidden = events || !usable;
+  $('zoom').value = day.zoom;
 
   if (!usable || !events) $('map-pins').replaceChildren();
   if (!usable) {
@@ -338,18 +340,16 @@ for (const button of document.querySelectorAll('[data-mode]')) {
   button.onclick = () => { mapMode = button.dataset.mode; render(); };
 }
 
+$('zoom').replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v, k)));
+$('zoom').onchange = ({ target }) => change((t) => { t.days[selected].zoom = Number(target.value); });
+
 $('add-item').onclick = () => openItem();
 
 $('edit-day').onclick = () => {
   const i = selected;
-  $('day-heading').textContent = `${i + 1}일차 수정`;
-  const { title: oldTitle, note: oldNote, zoom: oldZoom } = trip.days[i];
-  $('day-dialog').querySelector('[name=zoom]')
-    .replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v, k)));
-  openDialog('day-dialog', { title: oldTitle, note: oldNote, zoom: oldZoom }, {
-    onSave: ({ title, note, zoom }) => change((t) => Object.assign(t.days[i], {
-      title: title.trim(), note: note.trim(), zoom: Number(zoom),
-    })),
+  $('day-heading').textContent = `${i + 1}일차 제목과 메모`;
+  openDialog('day-dialog', { title: trip.days[i].title, note: trip.days[i].note }, {
+    onSave: ({ title, note }) => change((t) => Object.assign(t.days[i], { title: title.trim(), note: note.trim() })),
   });
 };
 
