@@ -1,30 +1,22 @@
 import {
-  KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, nextItem,
-  normalizeItem, normalizeTrip, nowIn, placeUrl, resizeDays, routeStops, sameTrip, sortItems, weekday,
+  KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, mapBaseUrl,
+  nextItem, normalizeItem, normalizeTrip, nowIn, placeUrl, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
-import { SEED, fillRoute } from './seed.js';
+import { SEED, upgradeSaved } from './seed.js';
+import { h, svg } from './dom.js';
+import { drawEvents } from './eventmap.js';
+import { eventStops } from './geo.js';
+import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
 
 const STORE = 'baro-trip:v1';
 const ZONE = 'Asia/Tokyo';
 const $ = (id) => document.getElementById(id);
 
-// 사용자가 넣은 글은 항상 텍스트로만 넣는다(innerHTML 사용 안 함).
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'key') el.dataset.key = v;
-    else if (k in el) el[k] = v;
-    else el.setAttribute(k, v);
-  }
-  el.append(...children.filter((c) => c != null && c !== ''));
-  return el;
-}
-
 function readSaved() {
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? normalizeTrip(fillRoute(JSON.parse(raw))) : null;
+    return raw ? normalizeTrip(upgradeSaved(JSON.parse(raw))) : null;
   } catch {
     return null;
   }
@@ -114,16 +106,8 @@ function renderHeader() {
   $('todo-jump').textContent = left ? `할 일 ${left}개 남음` : '할 일 모두 완료';
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-function shield() {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 44');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', 'M9 3C18 1 30 1 39 3C44 4 46 9 44 14C41 25 36 32 29 39C26 42 22 42 19 39C12 32 7 25 4 14C2 9 4 4 9 3Z');
-  svg.append(path);
-  return svg;
-}
+const SHIELD = 'M9 3C18 1 30 1 39 3C44 4 46 9 44 14C41 25 36 32 29 39C26 42 22 42 19 39C12 32 7 25 4 14C2 9 4 4 9 3Z';
+const shield = () => svg('svg', { viewBox: '0 0 48 44', 'aria-hidden': 'true' }, svg('path', { d: SHIELD }));
 
 function renderDays() {
   const today = nowIn(ZONE).date;
@@ -161,26 +145,71 @@ function renderDay() {
   $('day-note').textContent = day.note;
   $('empty').hidden = day.items.length > 0;
   $('timeline').hidden = day.items.length === 0;
-  $('timeline').replaceChildren(...day.items.map((item) => itemRow(item, item === next)));
-  renderRoute(day);
+  const stops = eventStops(day.items, locate);
+  const numbers = new Map(stops.map((s) => [s.item.id, s.n]));
+  $('timeline').replaceChildren(...day.items.map((item) => itemRow(item, item === next, numbers.get(item.id))));
+  renderMap(day, stops, next);
+  for (const { item, at } of stops) {
+    if (at === undefined) lookUp(item.place, trip.spot).then((settled) => { if (settled) render(); });
+  }
   renderWeather();
 }
 
-// 지도는 경로가 바뀔 때만 다시 만든다. src를 바꾸면 뒤로 가기 기록이 쌓여서 iframe을 새로 넣는다.
-function renderRoute(day) {
-  const stops = routeStops(day.items);
-  const online = navigator.onLine;
-  const src = stops.length && online ? mapEmbedUrl(stops, day.zoom) : '';
+let mapMode = 'events';
+
+function renderMap(day, stops, next) {
+  const events = mapMode === 'events';
+  const route = routeStops(day.items);
+  const located = stops.filter((s) => s.at);
+  const usable = navigator.onLine && (events ? located : route).length > 0;
+
   $('route').hidden = day.items.length === 0;
-  $('directions').hidden = !stops.length;
-  if (stops.length) $('directions').href = directionsUrl(stops);
-  $('map').hidden = !src;
-  $('map-note').textContent = !stops.length ? '일정에 지도 검색어를 넣으면 경로가 나타납니다.'
-    : !online ? '인터넷에 연결되면 지도가 나타납니다.'
-      : stops.length > MAX_STOPS ? `장소가 많아 앞의 ${MAX_STOPS}곳만 표시합니다.` : '';
-  if ($('map').dataset.src === src) return;
-  $('map').dataset.src = src;
-  $('map').replaceChildren(...(src ? [h('iframe', { src, title: `${selected + 1}일차 경로 지도`, allowFullscreen: true })] : []));
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.mode === mapMode));
+  }
+  for (const link of [$('directions'), $('map-open')]) {
+    link.hidden = !route.length;
+    if (route.length) link.href = directionsUrl(route);
+  }
+  $('map').hidden = !usable;
+  $('map').classList.toggle('events', events);
+  $('map-note').textContent = mapNote(stops, route, events);
+
+  if (!usable || !events) $('map-pins').replaceChildren();
+  if (!usable) {
+    showBase('');
+  } else if (events) {
+    const { clientWidth: width, clientHeight: height } = $('map');
+    const { center, zoom } = drawEvents($('map-pins'), located, { width, height, nextId: next?.id, onPick: showItem });
+    showBase(mapBaseUrl(center, zoom), width);
+  } else {
+    showBase(mapEmbedUrl(route, day.zoom));
+  }
+}
+
+function mapNote(stops, route, events) {
+  if (!stops.length) return '일정에 지도 검색어를 넣으면 지도가 나타납니다.';
+  if (!navigator.onLine) return '인터넷에 연결되면 지도가 나타납니다.';
+  if (!events) return route.length > MAX_STOPS ? `장소가 많아 앞의 ${MAX_STOPS}곳만 표시합니다.` : '';
+  const lost = stops.filter((s) => s.at === null).map((s) => `${s.n}번 ${s.item.title}`);
+  if (lost.length) return `위치를 찾지 못한 일정: ${lost.join(', ')}. 지도 검색어를 바꾸거나 좌표를 적어 주세요.`;
+  return '선은 방문 순서이고 실제 도로가 아닙니다. 지도를 움직이거나 확대하려면 자동차 경로를 누르세요.';
+}
+
+// 주소나 폭이 바뀔 때만 다시 불러온다. src를 바꾸면 뒤로 가기 기록이 쌓여서 iframe을 새로 넣는다.
+function showBase(src, width = '') {
+  const base = $('map-base');
+  const key = src && `${src} ${width}`;
+  if ((base.dataset.key ?? '') === key) return;
+  base.dataset.key = key;
+  base.replaceChildren(...(src ? [h('iframe', { src, title: `${selected + 1}일차 지도`, allowFullscreen: true })] : []));
+}
+
+function showItem(item) {
+  const row = document.querySelector(`[data-key="done-${item.id}"]`).closest('li');
+  row.scrollIntoView({ block: 'center' });
+  row.classList.add('picked');
+  setTimeout(() => row.classList.remove('picked'), 2000);
 }
 
 function renderWeather() {
@@ -193,7 +222,7 @@ function renderWeather() {
   ].filter(Boolean).join(', ') : '';
 }
 
-function itemRow(item, isNext) {
+function itemRow(item, isNext, number) {
   const links = [];
   if (item.place) {
     links.push(h('a', {
@@ -216,12 +245,12 @@ function itemRow(item, isNext) {
     item.time ? h('time', { dateTime: item.time }, item.time) : h('span', { className: 'no-time' }, '시간 미정'),
     h('button', {
       type: 'button',
-      className: 'marker',
+      className: number ? 'marker numbered' : 'marker',
       key: `done-${item.id}`,
       'aria-pressed': String(item.done),
       'aria-label': `${item.title} 완료`,
       onclick: () => change((t) => { const i = find(t, item.id); i.done = !i.done; }),
-    }),
+    }, number ? String(number) : null),
     h('div', { className: 'stop-body' },
       h('p', { className: 'kind' }, KINDS[item.kind], isNext ? h('span', { className: 'next' }, '다음 일정') : null),
       h('h3', {}, item.title),
@@ -303,6 +332,10 @@ function openItem(item = null) {
         { message: '일정을 지웠습니다.', undo: true });
     },
   });
+}
+
+for (const button of document.querySelectorAll('[data-mode]')) {
+  button.onclick = () => { mapMode = button.dataset.mode; render(); };
 }
 
 $('add-item').onclick = () => openItem();
@@ -420,8 +453,16 @@ addEventListener('storage', ({ key }) => {
   trip = saved ?? normalizeTrip(SEED);
   render();
 });
-addEventListener('online', () => render());
+addEventListener('online', () => { retryFailed(); render(); });
 addEventListener('offline', () => render());
+// 화면 폭이 바뀌면 번호 핀 위치를 다시 계산한다.
+let mapWidth = $('map').clientWidth;
+new ResizeObserver(() => {
+  const width = $('map').clientWidth;
+  if (!width || width === mapWidth) return;
+  mapWidth = width;
+  render();
+}).observe($('map'));
 // 켜 둔 채로 시간이 지나면 '다음 일정'과 D-day를 갱신한다.
 setInterval(() => { if (!document.hidden) render(); }, 60000);
 document.addEventListener('visibilitychange', () => {

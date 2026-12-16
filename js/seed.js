@@ -1,3 +1,5 @@
+import { REVISION } from './trip.js';
+
 // 처음 열었을 때 보이는 예시 일정. 이 저장소는 공개되어 있으니 실제 일정은 적지 않는다.
 export const SEED = {
   title: '예시: 오키나와 2박 3일',
@@ -42,15 +44,32 @@ export const SEED = {
   ],
 };
 
-// 지도가 생기기 전에 저장한 일정에는 경로 정보가 없다. 제목이 같은 기본 일정에서 채워 준다.
-export function fillRoute(raw) {
+// 기본 일정에 나오는 장소의 좌표(위도, 경도). 구글 지도 기준이다.
+export const PLACES = {
+  '인천국제공항 제1여객터미널': [37.449076, 126.451809],
+  '那覇空港': [26.206398, 127.651119],
+  '那覇空港 国内線ターミナル': [26.206479, 127.651216],
+  '那覇空港 国際線ターミナル': [26.206398, 127.651119],
+  'マリオレンタカー 那覇空港店': [26.179989, 127.655159],
+  '那覇 国際通り': [26.215147, 127.684745],
+  '美浜アメリカンビレッジ': [26.315877, 127.754007],
+  '今帰仁そば': [26.696485, 127.94146],
+  '沖縄美ら海水族館': [26.694338, 127.878013],
+  'オキちゃん劇場': [26.692801, 127.875754],
+  'イルカラグーン 海洋博公園': [26.693395, 127.875919],
+  '琉の国 本店 本部町': [26.674895, 127.891339],
+};
+
+// 예전에 저장한 일정에 나중에 생긴 장소와 경로 정보를 채운다. 사용자가 적은 장소는 그대로 둔다.
+export function upgradeSaved(raw) {
+  if (raw?.rev >= REVISION) return raw;
+  const known = SEED.days.flatMap((d) => d.items);
   for (const day of raw?.days ?? []) {
-    if (day.zoom === undefined) day.zoom = SEED.days.find((d) => d.title === day.title)?.zoom;
+    day.zoom ??= SEED.days.find((d) => d.title === day.title)?.zoom;
     for (const item of day.items ?? []) {
-      if (item.route !== undefined) continue;
-      const known = SEED.days.flatMap((d) => d.items).find((i) => i.title === item.title);
-      item.place ||= known?.place ?? '';
-      item.route = known?.route ?? true;
+      const match = known.find((i) => i.title === item.title);
+      if (item.route === undefined || !item.place) item.route = match?.route ?? true;
+      item.place ||= match?.place ?? '';
     }
   }
   return raw;

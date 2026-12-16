@@ -153,8 +153,52 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .empty { margin: 24px 0; color: var(--soft); }
 
 /* 하루 경로 지도 */
-.map { height: 360px; overflow: hidden; background: var(--line); border-radius: 14px; }
-.map iframe { display: block; width: 100%; height: 100%; border: 0; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; padding: 4px; background: var(--line); border-radius: 12px; }
+.modes button { min-height: 40px; padding: 0 8px; background: none; border: 0; border-radius: 9px; font-weight: 600; }
+.modes button[aria-pressed=true] { background: var(--card); font-weight: 700; }
+.map { position: relative; height: 420px; overflow: hidden; background: var(--line); border-radius: 14px; }
+#map-base, .map iframe { display: block; width: 100%; height: 100%; border: 0; }
+#map-pins, #map-open { display: none; }
+/* 번호 지도는 움직이면 핀이 어긋나므로 구글 지도의 조작을 막는다. 맨 아래 저작권 링크는 남긴다. */
+.map.events #map-pins { display: block; position: absolute; inset: 0 0 24px; }
+.map.events #map-open { display: block; position: absolute; z-index: 1; top: 8px; left: 8px; width: 132px; height: 38px; }
+#map-pins svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+#map-pins polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+#map-pins .casing { stroke: #fff; stroke-width: 6; }
+#map-pins .order { stroke: #0b4a94; stroke-width: 3; stroke-dasharray: 2 7; }
+#map-pins .leader { stroke: #15222c; stroke-width: 1.5; }
+.pin {
+  position: absolute;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  background: #0b4a94;
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: 15px;
+  font-size: .9375rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pin.is-done { background: #66737d; }
+.pin.is-next { background: #ffc21a; color: #241a00; }
+.pin-label {
+  position: absolute;
+  width: max-content;
+  max-width: 180px;
+  padding: 3px 7px;
+  background: #fff;
+  color: #15222c;
+  border-radius: 6px;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.pin-label p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pin-label b { color: #0b4a94; font-weight: 800; }
 .route a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; text-underline-offset: 3px; }
 .hint:empty { display: none; }
 .map + .hint { margin-top: 8px; }
@@ -205,6 +249,9 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   border: 5px solid var(--kind);
   box-shadow: 0 0 0 2px var(--paper);
 }
+.marker.numbered { color: var(--card); font-size: .875rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.marker.numbered::before { position: absolute; z-index: -1; background: var(--kind); }
+.marker[aria-pressed=true] { color: transparent; }
 .marker[aria-pressed=true]::before { background: var(--kind); }
 .marker[aria-pressed=true]::after {
   content: "";
@@ -235,6 +282,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.stop.picked h3 { background: var(--amber); color: #241a00; }
 .stop.done h3, .todos input:checked + span { color: var(--soft); text-decoration: line-through; }
 
 .todos { scroll-margin-top: 100px; padding: 18px 18px 14px; background: var(--card); border-radius: 14px; }

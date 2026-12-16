@@ -2,6 +2,7 @@
 
 export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유' };
 export const ZOOMS = { 0: '자동', 9: '섬 전체', 10: '여러 도시', 12: '한 도시', 14: '동네' };
+export const REVISION = 2;
 export const MAX_DAYS = 60;
 export const MAX_STOPS = 10;
 const MAX_LIST = 200;
@@ -67,6 +68,7 @@ export function normalizeTrip(raw) {
   const { name, lat, lon } = raw.spot ?? {};
   const hasSpot = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
   return {
+    rev: REVISION,
     title: text(raw.title, 80) || '이름 없는 여행',
     start: raw.start,
     spot: hasSpot ? { name: text(name, 40), lat, lon } : null,
@@ -113,6 +115,12 @@ export function mapEmbedUrl(stops, zoom) {
     query.set('dirflg', 'd');
   }
   if (zoom) query.set('z', zoom);
+  return `https://www.google.com/maps?${query}`;
+}
+
+// 움직이지 않는 번호 지도의 바탕. 중심과 확대 수준을 그대로 따른다.
+export function mapBaseUrl([lat, lon], zoom) {
+  const query = new URLSearchParams({ ll: `${lat.toFixed(6)},${lon.toFixed(6)}`, z: zoom, hl: 'ko', output: 'embed' });
   return `https://www.google.com/maps?${query}`;
 }
 

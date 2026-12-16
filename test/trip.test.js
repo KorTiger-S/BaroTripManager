@@ -4,7 +4,8 @@ import {
   addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, isDate, mapEmbedUrl, nextItem, normalizeTrip, nowIn, resizeDays,
   routeStops, sameTrip, sortItems, weekday,
 } from '../js/trip.js';
-import { SEED, fillRoute } from '../js/seed.js';
+import { PLACES, SEED, upgradeSaved } from '../js/seed.js';
+import { eventStops, fitView, groupPins, numberText, parseCoords, project, unproject } from '../js/geo.js';
 import { parseForecast } from '../js/weather.js';
 
 const seed = () => normalizeTrip(SEED);
@@ -91,16 +92,37 @@ test('지도 주소', () => {
   assert.deepEqual([dir.get('origin'), dir.get('waypoints'), dir.get('destination')], ['A', 'B|C', 'D']);
 });
 
-test('지도가 생기기 전에 저장한 일정도 경로가 나온다', () => {
+test('예전에 저장한 일정에 장소와 경로를 한 번만 채운다', () => {
   const old = structuredClone(SEED);
   for (const d of old.days) {
     delete d.zoom;
     for (const i of d.items) { delete i.route; if (i.title.startsWith('렌트카')) delete i.place; }
   }
   old.days[0].items.push({ title: '내가 넣은 곳', place: 'X' });
-  const trip = normalizeTrip(fillRoute(old));
+  const trip = normalizeTrip(upgradeSaved(old));
   assert.deepEqual(routeStops(trip.days[0].items), ['那覇空港 国際線ターミナル', 'マリオレンタカー 那覇空港店', '那覇 国際通り', 'X']);
   assert.equal(trip.days[1].zoom, 9);
+  trip.days[0].items[2].place = '';
+  assert.equal(normalizeTrip(upgradeSaved(structuredClone(trip))).days[0].items[2].place, '');
+});
+
+test('시간별 번호: 나하공항부터 1번이고 먼 인천공항은 뺀다', () => {
+  const stops = seed().days.map((d) => eventStops(d.items, (p) => PLACES[p]));
+  assert.deepEqual(stops[0].map((s) => [s.n, s.item.title]), [[1, '나하공항 도착'], [2, '렌트카 픽업'], [3, '저녁 식사']]);
+  assert.ok(stops.flat().every((s) => s.at), '예시 일정의 장소는 모두 좌표가 있어야 한다');
+  assert.deepEqual(eventStops([{ place: 'a' }, { place: '' }, { place: 'b' }], () => undefined).map((s) => s.n), [1, 2]);
+});
+
+test('지도 투영과 화면 맞춤', () => {
+  const back = unproject(project([26.2, 127.6], 13), 13);
+  assert.ok(Math.abs(back[0] - 26.2) < 1e-9 && Math.abs(back[1] - 127.6) < 1e-9);
+  const pad = { top: 70, right: 36, bottom: 56, left: 36 };
+  const { pins } = fitView([[26.2064, 127.6511], [26.18, 127.6552], [26.2152, 127.6855]], 358, 420, pad);
+  for (const p of pins) assert.ok(p.x >= 36 && p.x <= 322 && p.y >= 70 && p.y <= 364, JSON.stringify(p));
+  assert.deepEqual(groupPins([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 60, y: 0 }]).map((g) => g.pins.length), [2, 1]);
+  assert.equal(numberText([3, 4, 5, 10]), '3~5, 10');
+  assert.deepEqual(parseCoords(' 26.2064,127.6511 '), [26.2064, 127.6511]);
+  assert.equal(parseCoords('那覇空港'), null);
 });
 
 test('경로 정보가 없는 예전 공유 링크도 열린다', async () => {
