@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b4a94">
+  <title>바로트립 - 여행 일정</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="sign">
+    <div class="sign-face">
+      <div class="sign-main">
+        <h1 id="trip-title"></h1>
+        <p id="trip-dates"></p>
+      </div>
+      <p id="dday" class="dday"></p>
+      <div class="sign-actions">
+        <button type="button" id="share">일정 공유</button>
+        <button type="button" id="edit-trip">여행 정보 수정</button>
+        <a href="#todos" id="todo-jump"></a>
+      </div>
+    </div>
+  </header>
+
+  <nav id="days" class="days" aria-label="날짜 선택"></nav>
+
+  <main>
+    <section class="day" aria-labelledby="day-title">
+      <div class="day-head">
+        <div>
+          <p id="day-date" class="day-date"></p>
+          <h2 id="day-title"></h2>
+        </div>
+        <button type="button" id="edit-day" class="quiet">이 날 수정</button>
+      </div>
+      <p id="weather" class="weather"></p>
+      <p id="day-note" class="day-note"></p>
+      <ol id="timeline" class="timeline"></ol>
+      <p id="empty" class="empty">아직 일정이 없습니다. 첫 일정을 추가해 보세요.</p>
+      <button type="button" id="add-item" class="primary">일정 추가</button>
+    </section>
+
+    <aside id="todos" class="todos" aria-labelledby="todo-title" tabindex="-1">
+      <h2 id="todo-title">출발 전 할 일</h2>
+      <ul id="todo-list"></ul>
+      <form id="todo-form" class="todo-form">
+        <label for="todo-text" class="sr">새 할 일</label>
+        <input id="todo-text" maxlength="300" placeholder="할 일 입력" autocomplete="off" required>
+        <button class="quiet">추가</button>
+      </form>
+    </aside>
+  </main>
+
+  <footer>
+    <p>고친 내용은 이 기기의 브라우저에만 저장됩니다. 일행에게 보내려면 다시 공유해 주세요.</p>
+    <div class="foot-actions">
+      <button type="button" id="export" class="quiet">파일로 저장</button>
+      <button type="button" id="import" class="quiet">파일 불러오기</button>
+      <button type="button" id="reset" class="quiet">처음 일정으로 되돌리기</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+    <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+  </footer>
+
+  <dialog id="item-dialog" aria-labelledby="item-heading">
+    <form method="dialog">
+      <h2 id="item-heading"></h2>
+      <div class="row">
+        <label>날짜<select name="day"></select></label>
+        <label>시간<input type="time" name="time"></label>
+      </div>
+      <label>제목<input name="title" maxlength="120" required autocomplete="off"></label>
+      <label>종류<select name="kind"></select></label>
+      <label>메모<textarea name="note" rows="4" maxlength="2000"></textarea></label>
+      <label>지도 검색어<input name="place" maxlength="200" autocomplete="off" placeholder="예: 沖縄美ら海水族館"></label>
+      <label>관련 링크<input type="url" name="url" autocomplete="off" placeholder="https://"></label>
+      <div class="dialog-actions">
+        <button type="button" data-act="delete" class="danger">삭제</button>
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="day-dialog" aria-labelledby="day-heading">
+    <form method="dialog">
+      <h2 id="day-heading"></h2>
+      <label>제목<input name="title" maxlength="80" autocomplete="off"></label>
+      <label>메모<textarea name="note" rows="3" maxlength="500"></textarea></label>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="trip-dialog" aria-labelledby="trip-heading">
+    <form method="dialog">
+      <h2 id="trip-heading">여행 정보 수정</h2>
+      <label>여행 이름<input name="title" maxlength="80" required autocomplete="off"></label>
+      <div class="row">
+        <label>시작 날짜<input type="date" name="start" required></label>
+        <label>여행 일수<input type="number" name="count" min="1" max="60" required></label>
+      </div>
+      <p class="hint">일수를 줄이면 마지막 날부터 지워집니다.</p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="incoming-dialog" aria-labelledby="incoming-heading">
+    <form method="dialog">
+      <h2 id="incoming-heading">공유받은 일정을 불러올까요?</h2>
+      <p id="incoming-text"></p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">내 일정 유지</button>
+        <button value="save" class="primary">불러오기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span></span>
+    <button type="button" hidden>되돌리기</button>
+  </div>
+  <noscript>이 페이지를 보려면 JavaScript를 켜 주세요.</noscript>
+</body>
+</html>
