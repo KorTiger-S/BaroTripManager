@@ -127,11 +127,20 @@ main {
   margin: 0 auto;
   padding: 12px var(--pad) 24px;
   display: grid;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
+.todos { margin-top: 24px; }
 @media (min-width: 860px) {
-  main { grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; }
+  main {
+    grid-template: "day route" auto "plan route" auto "plan todos" 1fr / minmax(0, 1fr) 400px;
+    gap: 16px 48px;
+  }
+  .day { grid-area: day; }
+  .route { grid-area: route; }
+  .plan { grid-area: plan; }
+  .todos { grid-area: todos; margin-top: 8px; }
 }
 
 .day-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
@@ -143,8 +152,15 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .weather:empty, .day-note:empty { display: none; }
 .empty { margin: 24px 0; color: var(--soft); }
 
+/* 하루 경로 지도 */
+.map { height: 360px; overflow: hidden; background: var(--line); border-radius: 14px; }
+.map iframe { display: block; width: 100%; height: 100%; border: 0; }
+.route a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; text-underline-offset: 3px; }
+.hint:empty { display: none; }
+.map + .hint { margin-top: 8px; }
+
 /* 일정: 중앙선이 있는 도로 */
-.timeline { margin: 20px 0 16px; }
+.timeline { margin: 4px 0 16px; }
 .stop {
   --kind: var(--free);
   position: relative;
@@ -277,6 +293,8 @@ dialog::backdrop { background: rgb(10 18 24 / .6); }
 dialog form { display: grid; gap: 14px; }
 dialog label { display: grid; gap: 4px; font-size: .9375rem; font-weight: 600; }
 dialog label > * { font-size: 1rem; font-weight: 400; }
+dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; font-weight: 400; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--link); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint { color: var(--soft); font-size: .9375rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
@@ -318,6 +336,6 @@ noscript { display: block; padding: 24px var(--pad); }
   html { scroll-behavior: auto; }
 }
 @media print {
-  .days, .sign-actions, .links, footer, .todo-form, .remove, #edit-day, #add-item, .toast { display: none !important; }
+  .days, .sign-actions, .links, .route, footer, .todo-form, .remove, #edit-day, #add-item, .toast { display: none !important; }
   .sign-face, .stop::before, .marker::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

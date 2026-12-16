@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, decodeTrip, diffDays, encodeTrip, isDate, nextItem, normalizeTrip, nowIn, resizeDays, sameTrip, sortItems, weekday,
+  addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, isDate, mapEmbedUrl, nextItem, normalizeTrip, nowIn, resizeDays,
+  routeStops, sameTrip, sortItems, weekday,
 } from '../js/trip.js';
-import { SEED } from '../js/seed.js';
+import { SEED, fillRoute } from '../js/seed.js';
 import { parseForecast } from '../js/weather.js';
 
 const seed = () => normalizeTrip(SEED);
@@ -73,4 +74,39 @@ test('예보를 날짜별로 바꾼다', () => {
     precipitation_sum: [10], precipitation_probability_max: [80],
   });
   assert.deepEqual(f['2027-03-01'], { label: '비', max: 23.4, min: 20.6, rain: 10, chance: 80 });
+});
+
+test('하루 경로: 비행기와 도보 구간은 빼고 이어진 같은 장소는 합친다', () => {
+  const stops = seed().days.map((d) => routeStops(d.items));
+  assert.deepEqual(stops[0], ['那覇空港 国際線ターミナル', 'マリオレンタカー 那覇空港店', '那覇 国際通り']);
+  assert.deepEqual(stops[1], ['沖縄美ら海水族館', '美浜アメリカンビレッジ']);
+  assert.deepEqual(routeStops([{ place: 'a', route: true }, { place: 'b', route: false }, { place: 'a', route: true }]), ['a']);
+});
+
+test('지도 주소', () => {
+  const embed = new URL(mapEmbedUrl(['A&B', 'C', 'D'], 9)).searchParams;
+  assert.deepEqual([embed.get('saddr'), embed.get('daddr'), embed.get('z')], ['A&B', 'C to:D', '9']);
+  assert.equal(new URL(mapEmbedUrl(['A'], 0)).searchParams.get('q'), 'A');
+  const dir = new URL(directionsUrl(['A', 'B', 'C', 'D'])).searchParams;
+  assert.deepEqual([dir.get('origin'), dir.get('waypoints'), dir.get('destination')], ['A', 'B|C', 'D']);
+});
+
+test('지도가 생기기 전에 저장한 일정도 경로가 나온다', () => {
+  const old = structuredClone(SEED);
+  for (const d of old.days) {
+    delete d.zoom;
+    for (const i of d.items) { delete i.route; if (i.title.startsWith('렌트카')) delete i.place; }
+  }
+  old.days[0].items.push({ title: '내가 넣은 곳', place: 'X' });
+  const trip = normalizeTrip(fillRoute(old));
+  assert.deepEqual(routeStops(trip.days[0].items), ['那覇空港 国際線ターミナル', 'マリオレンタカー 那覇空港店', '那覇 国際通り', 'X']);
+  assert.equal(trip.days[1].zoom, 9);
+});
+
+test('경로 정보가 없는 예전 공유 링크도 열린다', async () => {
+  const old = [1, 'T', '2027-03-01', 0, [['d', '', [['09:00', 'a', '', 'see', 'P', '', 0]]]], []];
+  const stream = new Blob([JSON.stringify(old)]).stream().pipeThrough(new CompressionStream('deflate'));
+  const code = Buffer.from(await new Response(stream).arrayBuffer()).toString('base64url');
+  const trip = await decodeTrip(code);
+  assert.deepEqual([trip.days[0].zoom, trip.days[0].items[0].route], [0, true]);
 });

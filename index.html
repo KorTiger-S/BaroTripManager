@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0b4a94">
@@ -43,6 +43,15 @@
       </div>
       <p id="weather" class="weather"></p>
       <p id="day-note" class="day-note"></p>
+    </section>
+
+    <section id="route" class="route" aria-label="이 날의 경로">
+      <div id="map" class="map"></div>
+      <p id="map-note" class="hint"></p>
+      <a id="directions" target="_blank" rel="noopener">구글 지도에서 길찾기</a>
+    </section>
+
+    <section class="plan" aria-label="일정">
       <ol id="timeline" class="timeline"></ol>
       <p id="empty" class="empty">아직 일정이 없습니다. 첫 일정을 추가해 보세요.</p>
       <button type="button" id="add-item" class="primary">일정 추가</button>
@@ -81,6 +90,7 @@
       <label>종류<select name="kind"></select></label>
       <label>메모<textarea name="note" rows="4" maxlength="2000"></textarea></label>
       <label>지도 검색어<input name="place" maxlength="200" autocomplete="off" placeholder="예: 沖縄美ら海水族館"></label>
+      <label class="check"><input type="checkbox" name="route">자동차 경로에 넣기</label>
       <label>관련 링크<input type="url" name="url" autocomplete="off" placeholder="https://"></label>
       <div class="dialog-actions">
         <button type="button" data-act="delete" class="danger">삭제</button>
@@ -95,6 +105,7 @@
       <h2 id="day-heading"></h2>
       <label>제목<input name="title" maxlength="80" autocomplete="off"></label>
       <label>메모<textarea name="note" rows="3" maxlength="500"></textarea></label>
+      <label>지도 범위<select name="zoom"></select></label>
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" class="primary">저장</button>

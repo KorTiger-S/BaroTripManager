@@ -1,8 +1,8 @@
 import {
-  KINDS, addDays, decodeTrip, diffDays, encodeTrip, nextItem, normalizeItem, normalizeTrip, nowIn, resizeDays,
-  sameTrip, sortItems, weekday,
+  KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, nextItem,
+  normalizeItem, normalizeTrip, nowIn, placeUrl, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
-import { SEED } from './seed.js';
+import { SEED, fillRoute } from './seed.js';
 import { loadForecast } from './weather.js';
 
 const STORE = 'baro-trip:v1';
@@ -24,7 +24,7 @@ function h(tag, props = {}, ...children) {
 function readSaved() {
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? normalizeTrip(JSON.parse(raw)) : null;
+    return raw ? normalizeTrip(fillRoute(JSON.parse(raw))) : null;
   } catch {
     return null;
   }
@@ -162,7 +162,25 @@ function renderDay() {
   $('empty').hidden = day.items.length > 0;
   $('timeline').hidden = day.items.length === 0;
   $('timeline').replaceChildren(...day.items.map((item) => itemRow(item, item === next)));
+  renderRoute(day);
   renderWeather();
+}
+
+// 지도는 경로가 바뀔 때만 다시 만든다. src를 바꾸면 뒤로 가기 기록이 쌓여서 iframe을 새로 넣는다.
+function renderRoute(day) {
+  const stops = routeStops(day.items);
+  const online = navigator.onLine;
+  const src = stops.length && online ? mapEmbedUrl(stops, day.zoom) : '';
+  $('route').hidden = day.items.length === 0;
+  $('directions').hidden = !stops.length;
+  if (stops.length) $('directions').href = directionsUrl(stops);
+  $('map').hidden = !src;
+  $('map-note').textContent = !stops.length ? '일정에 지도 검색어를 넣으면 경로가 나타납니다.'
+    : !online ? '인터넷에 연결되면 지도가 나타납니다.'
+      : stops.length > MAX_STOPS ? `장소가 많아 앞의 ${MAX_STOPS}곳만 표시합니다.` : '';
+  if ($('map').dataset.src === src) return;
+  $('map').dataset.src = src;
+  $('map').replaceChildren(...(src ? [h('iframe', { src, title: `${selected + 1}일차 경로 지도`, allowFullscreen: true })] : []));
 }
 
 function renderWeather() {
@@ -179,7 +197,7 @@ function itemRow(item, isNext) {
   const links = [];
   if (item.place) {
     links.push(h('a', {
-      href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.place)}`,
+      href: placeUrl(item.place),
       target: '_blank',
       rel: 'noopener',
       'aria-label': `${item.title} 지도`,
@@ -240,7 +258,10 @@ function renderTodos() {
 function openDialog(id, values, { onSave, onDelete }) {
   const dialog = $(id);
   const form = dialog.querySelector('form');
-  for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === 'boolean') form.elements[name].checked = value;
+    else form.elements[name].value = value;
+  }
   form.onclick = ({ target }) => {
     if (target.dataset.act) dialog.close(target.dataset.act);
   };
@@ -259,13 +280,13 @@ function openItem(item = null) {
   form.querySelector('[data-act=delete]').hidden = !item;
   form.elements.day.replaceChildren(...trip.days.map((_, i) => new Option(`${i + 1}일차 ${short(dateOf(i))}`, i)));
   form.elements.kind.replaceChildren(...Object.entries(KINDS).map(([k, v]) => new Option(v, k)));
-  const { time, title, kind, note, place, url } = item ?? {
-    time: '', title: '', kind: 'see', note: '', place: '', url: '',
+  const { time, title, kind, note, place, url, route } = item ?? {
+    time: '', title: '', kind: 'see', note: '', place: '', url: '', route: true,
   };
-  openDialog('item-dialog', { day: from, time, title, kind, note, place, url }, {
+  openDialog('item-dialog', { day: from, time, title, kind, note, place, url, route }, {
     onSave(values) {
       const to = Number(values.day);
-      const edited = normalizeItem({ ...item, ...values });
+      const edited = normalizeItem({ ...item, ...values, route: 'route' in values });
       change((t) => {
         const target = t.days[to];
         if (item && to === from) {
@@ -289,8 +310,13 @@ $('add-item').onclick = () => openItem();
 $('edit-day').onclick = () => {
   const i = selected;
   $('day-heading').textContent = `${i + 1}일차 수정`;
-  openDialog('day-dialog', { title: trip.days[i].title, note: trip.days[i].note }, {
-    onSave: ({ title, note }) => change((t) => Object.assign(t.days[i], { title: title.trim(), note: note.trim() })),
+  const { title: oldTitle, note: oldNote, zoom: oldZoom } = trip.days[i];
+  $('day-dialog').querySelector('[name=zoom]')
+    .replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v, k)));
+  openDialog('day-dialog', { title: oldTitle, note: oldNote, zoom: oldZoom }, {
+    onSave: ({ title, note, zoom }) => change((t) => Object.assign(t.days[i], {
+      title: title.trim(), note: note.trim(), zoom: Number(zoom),
+    })),
   });
 };
 
@@ -394,6 +420,8 @@ addEventListener('storage', ({ key }) => {
   trip = saved ?? normalizeTrip(SEED);
   render();
 });
+addEventListener('online', () => render());
+addEventListener('offline', () => render());
 // 켜 둔 채로 시간이 지나면 '다음 일정'과 D-day를 갱신한다.
 setInterval(() => { if (!document.hidden) render(); }, 60000);
 document.addEventListener('visibilitychange', () => {
