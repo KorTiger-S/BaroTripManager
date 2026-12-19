@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "python -m http.server 8080",
+    "stamp": "node tools/stamp.mjs",
     "test": "node --test test/"
   }
 }

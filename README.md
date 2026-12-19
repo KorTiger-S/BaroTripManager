@@ -53,8 +53,9 @@ API 키가 필요 없는 삽입 주소(`maps?output=embed`)를 씁니다. 구글
 빌드 과정과 외부 라이브러리가 없습니다.
 
 ```sh
-npm start   # http://localhost:8080 (Python 필요)
-npm test    # Node.js 20 이상
+npm start       # http://localhost:8080 (Python 필요)
+npm run stamp   # 파일을 고친 뒤 sw.js의 버전 갱신
+npm test        # Node.js 20 이상
 ```
 
 | 파일 | 내용 |
@@ -66,6 +67,6 @@ npm test    # Node.js 20 이상
 | `js/places.js`, `js/picker.js` | 장소 검색, 위치 고르기 |
 | `js/sync.js`, `js/tree.js` | 함께 고치기 |
 | `js/app.js` | 화면과 저장 |
-| `sw.js` | 오프라인 지원 |
+| `sw.js` | 오프라인 지원, 새 버전으로 바꾸기 |
 
-`main`에 push하면 GitHub Pages에 배포됩니다. 파일을 새로 추가하면 `sw.js`의 `FILES`에도 넣어야 오프라인에서 열립니다.
+`main`에 push하면 GitHub Pages에 배포됩니다. 기기는 파일을 한 묶음으로 받아 두고 쓰며, `sw.js`의 `VERSION`이 바뀌어야 새 묶음을 받습니다. push하기 전에 `npm run stamp`와 `npm test`를 실행하세요. 빠뜨리면 `npm test`가 알려 줍니다. 새 파일은 `sw.js`의 `FILES`에도 넣어야 합니다.

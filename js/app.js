@@ -13,6 +13,7 @@ import { describeChange } from './tree.js';
 import { ROOM_ID, cachedRoom, canSync, openRoom } from './sync.js';
 
 const STORE = 'baro-trip:v1';
+const RESUME = 'baro-trip:day';
 const ZONE = 'Asia/Tokyo';
 const $ = (id) => document.getElementById(id);
 
@@ -29,10 +30,24 @@ function readSaved() {
 let saved = readSaved();
 let trip = saved ?? normalizeTrip(SEED);
 let forecast = null;
+let resumeDay = takeResumeDay();
+let roomStatus = '';
 let room = null; // 전용 링크로 함께 보는 중이면 sync.js의 방, 아니면 null
 let selected = initialDay();
 
+// 새 버전으로 바꾸느라 화면을 다시 열었으면 보던 날짜로 돌아간다.
+function takeResumeDay() {
+  try {
+    const day = sessionStorage.getItem(RESUME);
+    sessionStorage.removeItem(RESUME);
+    return day === null ? null : Number(day);
+  } catch {
+    return null;
+  }
+}
+
 function initialDay() {
+  if (resumeDay !== null && resumeDay < trip.days.length) return resumeDay;
   const i = diffDays(trip.start, nowIn(ZONE).date);
   return i >= 0 && i < trip.days.length ? i : 0;
 }
@@ -133,7 +148,7 @@ function renderDays() {
       key: `day-${i}`,
       'aria-pressed': String(i === selected),
       'aria-label': `${i + 1}일차, ${full(date)}${date === today ? ', 오늘' : ''}`,
-      onclick: () => { selected = i; render(); },
+      onclick: () => { selected = i; resumeDay = null; render(); },
     },
     h('span', { className: 'shield' }, shield(), h('b', {}, String(i + 1))),
     h('span', { className: 'tab-date' }, `${short(date)} ${weekday(date)}`));
@@ -187,6 +202,7 @@ function renderMap(day, stops, next) {
   $('map').hidden = !usable;
   $('map').classList.toggle('events', events);
   $('map-note').textContent = mapNote(stops, route, events);
+  $('map-retry').hidden = !usable;
   $('zoom-field').hidden = events || !usable;
   $('zoom').value = day.zoom;
 
@@ -217,7 +233,19 @@ function showBase(src, width = '') {
   const key = src && `${src} ${width}`;
   if ((base.dataset.key ?? '') === key) return;
   base.dataset.key = key;
-  base.replaceChildren(...(src ? [h('iframe', { src, title: `${selected + 1}일차 지도`, allowFullscreen: true })] : []));
+  mapFailed = false;
+  const frame = src && h('iframe', { src, title: `${selected + 1}일차 지도`, allowFullscreen: true });
+  if (frame) frame.onload = () => { mapFailed = !connected(); };
+  base.replaceChildren(...(frame ? [frame] : []));
+}
+
+// 신호가 약할 때 실패한 지도는 저절로 다시 뜨지 않는다. 연결이 돌아오면 새로 불러온다.
+let mapFailed = false;
+const connected = () => navigator.onLine && (!room || roomStatus === 'live');
+
+function reloadMap() {
+  $('map-base').dataset.key = '';
+  render();
 }
 
 function showItem(item) {
@@ -374,6 +402,8 @@ for (const button of document.querySelectorAll('[data-mode]')) {
   button.onclick = () => { mapMode = button.dataset.mode; render(); };
 }
 
+$('map-retry').onclick = reloadMap;
+
 $('zoom').replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v, k)));
 $('zoom').onchange = ({ target }) => change((t) => { t.days[selected].zoom = Number(target.value); });
 
@@ -473,6 +503,9 @@ async function receiveShared() {
 /* ---------- 함께 고치기 ---------- */
 
 function showStatus(status, unsent) {
+  const back = status === 'live' && roomStatus === 'offline';
+  roomStatus = status;
+  if (back && mapFailed) reloadMap();
   document.body.classList.toggle('waiting', status === 'loading');
   $('sync-status').textContent = {
     loading: '',
@@ -580,9 +613,14 @@ async function refreshForecast() {
   renderWeather();
 }
 
-render();
-refreshForecast();
 const opened = location.hash;
+// 공유 일정을 열 때는 예시 일정과 그 지도를 먼저 불러오지 않는다.
+const joining = canSync && (opened.startsWith('#r=') ? ROOM_ID.test(opened.slice(3)) : cachedRoom());
+if (joining) document.body.classList.add('waiting');
+else {
+  render();
+  refreshForecast();
+}
 if (canSync && cachedRoom() && !opened.startsWith('#r=')) joinRoom(cachedRoom().id);
 if (opened.startsWith('#t=')) history.replaceState(null, '', location.pathname + opened);
 openLink();
@@ -596,7 +634,7 @@ addEventListener('storage', ({ key }) => {
   trip = saved ?? normalizeTrip(SEED);
   render();
 });
-addEventListener('online', () => { retryFailed(); render(); });
+addEventListener('online', () => { retryFailed(); if (mapFailed) reloadMap(); else render(); });
 addEventListener('offline', () => render());
 // 화면 폭이 바뀌면 번호 핀 위치를 다시 계산한다.
 let mapWidth = $('map').clientWidth;
@@ -614,4 +652,37 @@ document.addEventListener('visibilitychange', () => {
   refreshForecast();
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 새 버전이 다 받아지면, 입력 중이 아닐 때 한 번 다시 열어 바꾼다.
+async function keepFresh() {
+  const workers = navigator.serviceWorker;
+  let switching = false;
+  if (workers.controller) {
+    workers.addEventListener('controllerchange', () => {
+      if (switching) return;
+      switching = true;
+      try { sessionStorage.setItem(RESUME, selected); } catch { /* 첫 날짜부터 보인다 */ }
+      location.reload();
+    });
+  }
+  const registration = await workers.register('sw.js', { updateViaCache: 'none' });
+  const typing = () => document.querySelector('dialog[open]') || $('todo-text').value;
+  const offer = () => {
+    if (!registration.waiting || !workers.controller) return;
+    if (typing()) setTimeout(offer, 2000);
+    else registration.waiting.postMessage('activate');
+  };
+  offer();
+  registration.addEventListener('updatefound', () => {
+    const next = registration.installing;
+    next.addEventListener('statechange', () => { if (next.state === 'installed') offer(); });
+  });
+  let checked = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - checked < 60000) return;
+    checked = Date.now();
+    registration.update().catch(() => {});
+  });
+}
+
+if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+if ('serviceWorker' in navigator) keepFresh().catch(() => {});
