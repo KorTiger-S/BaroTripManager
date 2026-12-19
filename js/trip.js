@@ -122,7 +122,7 @@ export function mapEmbedUrl(stops, zoom) {
   return `https://www.google.com/maps?${query}`;
 }
 
-// 움직이지 않는 번호 지도의 바탕. 중심과 확대 수준을 그대로 따른다.
+// 번호 지도의 바탕. 중심과 확대 수준을 그대로 따른다.
 export function mapBaseUrl([lat, lon], zoom) {
   const query = new URLSearchParams({ ll: `${lat.toFixed(6)},${lon.toFixed(6)}`, z: zoom, hl: 'ko', output: 'embed' });
   return `https://www.google.com/maps?${query}`;

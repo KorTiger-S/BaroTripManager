@@ -55,7 +55,12 @@
       <div id="map" class="map">
         <div id="map-base"></div>
         <a id="map-open" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
-        <div id="map-pins"></div>
+        <div id="map-pan"><div id="map-pins"></div></div>
+        <div id="map-tools" class="map-tools">
+          <button type="button" id="map-fit" aria-label="모든 일정이 보이게 맞추기" hidden>전체</button>
+          <button type="button" id="map-out" aria-label="축소">−</button>
+          <button type="button" id="map-in" aria-label="확대">+</button>
+        </div>
       </div>
       <p id="map-note" class="hint"></p>
       <label id="zoom-field" class="zoom-field">지도 범위<select id="zoom"></select></label>

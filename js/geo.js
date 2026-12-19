@@ -48,7 +48,24 @@ export function unproject({ x, y }, zoom) {
   return [(Math.atan(Math.sinh(n)) * 180) / Math.PI, (x / size) * 360 - 180];
 }
 
-// 모든 점이 여백 안에 들어오는 가장 큰 확대 수준과, 그때 각 점의 화면 위치
+// 보이는 범위는 { center: [위도, 경도], zoom }으로 나타낸다.
+export function toScreen(at, { center, zoom }, width, height) {
+  const p = project(at, zoom);
+  const c = project(center, zoom);
+  return { x: p.x - c.x + width / 2, y: p.y - c.y + height / 2 };
+}
+
+// from에 보이던 곳이 to로 오도록 옮기고 zoom까지 확대한 범위. from과 to는 지도 한가운데에서 잰 거리다.
+export function moveView(view, from, to, zoom) {
+  const c = project(view.center, view.zoom);
+  const scale = 2 ** (zoom - view.zoom);
+  return {
+    center: unproject({ x: (c.x + from.x) * scale - to.x, y: (c.y + from.y) * scale - to.y }, zoom),
+    zoom,
+  };
+}
+
+// 모든 점이 여백 안에 들어오는 가장 크게 확대한 범위
 export function fitView(points, width, height, pad) {
   for (let zoom = 15; ; zoom -= 1) {
     const pixels = points.map((p) => project(p, zoom));
@@ -61,11 +78,7 @@ export function fitView(points, width, height, pad) {
       x: (left + right) / 2 - (pad.left - pad.right) / 2,
       y: (top + bottom) / 2 - (pad.top - pad.bottom) / 2,
     };
-    return {
-      zoom,
-      center: unproject(center, zoom),
-      pins: pixels.map((p) => ({ x: p.x - center.x + width / 2, y: p.y - center.y + height / 2 })),
-    };
+    return { center: unproject(center, zoom), zoom };
   }
 }
 

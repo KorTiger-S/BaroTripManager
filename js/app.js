@@ -4,8 +4,9 @@ import {
 } from './trip.js';
 import { SEED, upgradeSaved } from './seed.js';
 import { h, svg } from './dom.js';
-import { drawEvents } from './eventmap.js';
+import { align, drawEvents } from './eventmap.js';
 import { eventStops } from './geo.js';
+import { pannable, zoomView } from './pan.js';
 import { closePicker, openPicker } from './picker.js';
 import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
@@ -184,8 +185,27 @@ function renderDay() {
 }
 
 let mapMode = 'events';
+let moved = null; // 손으로 움직인 번호 지도의 범위와 날짜. null이면 모든 일정이 보이게 맞춘다.
+let drawn = null; // 번호를 그려 둔 범위
+let shown = null; // 지금 보이는 범위
+
+const dragging = pannable($('map-pan'), $('map'), { getView: () => shown, onMove: follow, onEnd: moveMap });
+
+// 번호와 지도를 보이는 범위에 맞춰 함께 옮긴다.
+function follow(view) {
+  shown = view;
+  align($('map-pins'), drawn, view);
+  for (const frame of $('map-base').children) align(frame, frame.view, view);
+}
+
+function moveMap(view) {
+  moved = view && { ...view, day: trip.days[selected].id };
+  if (view) follow(view);
+  render();
+}
 
 function renderMap(day, stops, next) {
+  if (dragging()) return; // 손을 떼면 다시 그린다.
   const events = mapMode === 'events';
   const route = routeStops(day.items);
   const located = stops.filter((s) => s.at);
@@ -211,8 +231,12 @@ function renderMap(day, stops, next) {
     showBase('');
   } else if (events) {
     const { clientWidth: width, clientHeight: height } = $('map');
-    const { center, zoom } = drawEvents($('map-pins'), located, { width, height, nextId: next?.id, onPick: showItem });
-    showBase(mapBaseUrl(center, zoom), width);
+    if (moved?.day !== day.id) moved = null;
+    $('map-fit').hidden = !moved;
+    drawn = drawEvents($('map-pins'), located, { width, height, moved, nextId: next?.id, onPick: showItem });
+    shown = drawn;
+    showBase(mapBaseUrl(drawn.center, drawn.zoom), `${day.id} ${width}x${height}`, drawn);
+    follow(drawn);
   } else {
     showBase(mapEmbedUrl(route, day.zoom));
   }
@@ -224,19 +248,38 @@ function mapNote(stops, route, events) {
   if (!events) return route.length > MAX_STOPS ? `장소가 많아 앞의 ${MAX_STOPS}곳만 표시합니다.` : '';
   const lost = stops.filter((s) => s.at === null).map((s) => `${s.n}번 ${s.item.title}`);
   if (lost.length) return `위치를 찾지 못한 일정: ${lost.join(', ')}. 수정을 눌러 위치를 골라 주세요.`;
-  return '선은 방문 순서이고 실제 도로가 아닙니다. 지도를 움직이거나 확대하려면 자동차 경로를 누르세요.';
+  return '선은 방문 순서이고 실제 도로가 아닙니다. 지도를 끌면 움직이고, 두 손가락을 벌리면 확대됩니다.';
 }
 
-// 주소나 폭이 바뀔 때만 다시 불러온다. src를 바꾸면 뒤로 가기 기록이 쌓여서 iframe을 새로 넣는다.
-function showBase(src, width = '') {
+// 주소나 크기가 바뀔 때만 다시 불러온다. src를 바꾸면 뒤로 가기 기록이 쌓여서 iframe을 새로 넣는다.
+// 번호 지도는 scene(날짜와 크기)이 그대로면 새 지도가 다 뜰 때까지 이전 지도를 깔아 둔다.
+let baseTimer;
+function showBase(src, scene = '', view = null) {
   const base = $('map-base');
-  const key = src && `${src} ${width}`;
+  const key = src && `${src} ${scene}`;
   if ((base.dataset.key ?? '') === key) return;
-  base.dataset.key = key;
+  clearTimeout(baseTimer);
   mapFailed = false;
-  const frame = src && h('iframe', { src, title: `${selected + 1}일차 지도`, allowFullscreen: true });
-  if (frame) frame.onload = () => { mapFailed = !connected(); };
-  base.replaceChildren(...(frame ? [frame] : []));
+  const keep = view && base.dataset.scene === scene && base.children.length > 0;
+  Object.assign(base.dataset, { key, scene });
+  if (!keep) base.replaceChildren();
+  if (!src) return;
+  const load = () => {
+    const frame = h('iframe', { src, title: `${selected + 1}일차 지도`, allowFullscreen: true });
+    frame.view = view;
+    frame.className = keep ? 'loading' : '';
+    frame.onload = () => {
+      mapFailed = !connected();
+      if (keep && !mapFailed) setTimeout(() => {
+        while (frame.previousSibling) frame.previousSibling.remove();
+        frame.className = '';
+      }, 300);
+    };
+    if (view) align(frame, view, shown);
+    base.append(frame);
+  };
+  if (keep) baseTimer = setTimeout(load, 350); // 이어서 끌 때마다 불러오지 않는다.
+  else load();
 }
 
 // 신호가 약할 때 실패한 지도는 저절로 다시 뜨지 않는다. 연결이 돌아오면 새로 불러온다.
@@ -244,7 +287,7 @@ let mapFailed = false;
 const connected = () => navigator.onLine && (!room || roomStatus === 'live');
 
 function reloadMap() {
-  $('map-base').dataset.key = '';
+  Object.assign($('map-base').dataset, { key: '', scene: '' });
   render();
 }
 
@@ -403,6 +446,9 @@ for (const button of document.querySelectorAll('[data-mode]')) {
 }
 
 $('map-retry').onclick = reloadMap;
+$('map-in').onclick = () => moveMap(zoomView(shown, 1));
+$('map-out').onclick = () => moveMap(zoomView(shown, -1));
+$('map-fit').onclick = () => moveMap(null);
 
 $('zoom').replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v, k)));
 $('zoom').onchange = ({ target }) => change((t) => { t.days[selected].zoom = Number(target.value); });
@@ -636,12 +682,12 @@ addEventListener('storage', ({ key }) => {
 });
 addEventListener('online', () => { retryFailed(); if (mapFailed) reloadMap(); else render(); });
 addEventListener('offline', () => render());
-// 화면 폭이 바뀌면 번호 핀 위치를 다시 계산한다.
-let mapWidth = $('map').clientWidth;
+// 지도 크기가 바뀌면 번호 핀 위치를 다시 계산한다.
+const mapSize = () => `${$('map').clientWidth}x${$('map').clientHeight}`;
+let lastSize = mapSize();
 new ResizeObserver(() => {
-  const width = $('map').clientWidth;
-  if (!width || width === mapWidth) return;
-  mapWidth = width;
+  if (!$('map').clientWidth || mapSize() === lastSize) return;
+  lastSize = mapSize();
   render();
 }).observe($('map'));
 // 켜 둔 채로 시간이 지나면 '다음 일정'과 D-day를 갱신한다.

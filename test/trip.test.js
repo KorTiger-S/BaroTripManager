@@ -5,7 +5,9 @@ import {
   normalizeItem, placeUrl, routeStops, sameTrip, sortItems, weekday,
 } from '../js/trip.js';
 import { PLACES, SEED, upgradeSaved } from '../js/seed.js';
-import { eventStops, fitView, groupPins, numberText, parseCoords, parseMapLink, project, unproject } from '../js/geo.js';
+import {
+  eventStops, fitView, groupPins, moveView, numberText, parseCoords, parseMapLink, project, toScreen, unproject,
+} from '../js/geo.js';
 import { parseForecast } from '../js/weather.js';
 
 const seed = () => normalizeTrip(SEED);
@@ -118,12 +120,24 @@ test('지도 투영과 화면 맞춤', () => {
   const back = unproject(project([26.2, 127.6], 13), 13);
   assert.ok(Math.abs(back[0] - 26.2) < 1e-9 && Math.abs(back[1] - 127.6) < 1e-9);
   const pad = { top: 70, right: 36, bottom: 56, left: 36 };
-  const { pins } = fitView([[26.2064, 127.6511], [26.18, 127.6552], [26.2152, 127.6855]], 358, 420, pad);
-  for (const p of pins) assert.ok(p.x >= 36 && p.x <= 322 && p.y >= 70 && p.y <= 364, JSON.stringify(p));
+  const spots = [[26.2064, 127.6511], [26.18, 127.6552], [26.2152, 127.6855]];
+  const view = fitView(spots, 358, 420, pad);
+  for (const p of spots.map((s) => toScreen(s, view, 358, 420))) assert.ok(p.x >= 36 && p.x <= 322 && p.y >= 70 && p.y <= 364, JSON.stringify(p));
   assert.deepEqual(groupPins([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 60, y: 0 }]).map((g) => g.pins.length), [2, 1]);
   assert.equal(numberText([3, 4, 5, 10]), '3~5, 10');
   assert.deepEqual(parseCoords(' 26.2064,127.6511 '), [26.2064, 127.6511]);
   assert.equal(parseCoords('那覇空港'), null);
+});
+
+test('번호 지도를 끌고 확대해도 손가락 아래의 장소가 그대로 따라온다', () => {
+  const view = { center: [26.2, 127.66], zoom: 13 };
+  const spot = [26.2152, 127.6855];
+  const fromMiddle = (v) => toScreen(spot, v, 0, 0);
+  const near = (a, b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-3, JSON.stringify([a, b]));
+  const before = fromMiddle(view);
+  near(fromMiddle(moveView(view, { x: 0, y: 0 }, { x: 40, y: -25 }, 13)), { x: before.x + 40, y: before.y - 25 });
+  near(fromMiddle(moveView(view, before, { x: 10, y: 20 }, 14.6)), { x: 10, y: 20 });
+  assert.equal(moveView(view, before, before, 15).zoom, 15);
 });
 
 test('경로 정보가 없는 예전 공유 링크도 열린다', async () => {
