@@ -3,6 +3,7 @@ import { DATABASE_URL } from './config.js';
 import { applyPatch, diffTree, fromTree, invertPatch, toTree } from './tree.js';
 
 const CACHE = 'baro-trip:room';
+const IMAGE = 'baro-trip:image:';
 const ECHO_MS = 1500; // 저장한 값이 실시간 연결로 되돌아올 때까지 기다리는 시간
 const SILENT_MS = 75000; // 이 시간 동안 아무 신호가 없으면 연결이 끊긴 것으로 본다
 
@@ -23,6 +24,10 @@ export function cachedRoom() {
   } catch {
     return null;
   }
+}
+
+function forget() {
+  Object.keys(localStorage).filter((k) => k === CACHE || k.startsWith(IMAGE)).forEach((k) => localStorage.removeItem(k));
 }
 
 // 시간순으로 정렬되는 기록 번호
@@ -68,7 +73,7 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     lastSeen = Date.now();
     if (tree === null || !tree.start) {
       close();
-      localStorage.removeItem(CACHE);
+      forget();
       onStatus('gone', 0);
       return;
     }
@@ -157,6 +162,18 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     return undo;
   }
 
+  // 같은 번호의 그림은 바뀌지 않는다. 한 번 받으면 기기에 두고 인터넷이 없을 때도 쓴다.
+  const images = new Map();
+  async function loadImage(key) {
+    const kept = localStorage.getItem(IMAGE + key);
+    if (kept) return kept;
+    const res = await fetch(endpoint(id, `/images/${key}`), { signal: AbortSignal.timeout(20000) });
+    const data = res.ok ? await res.json() : null;
+    if (typeof data !== 'string' || !data.startsWith('data:image/')) throw new Error('그림을 받지 못했습니다');
+    try { if (!closed) localStorage.setItem(IMAGE + key, data); } catch { /* 저장 공간이 없으면 열 때마다 받는다 */ }
+    return data;
+  }
+
   function close() {
     closed = true;
     source?.close();
@@ -194,9 +211,15 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
         .sort(([a], [b]) => (a < b ? 1 : -1))
         .map(([key, { at, text, undo }]) => ({ key, at, text, undo: JSON.parse(undo ?? '{}') }));
     },
+    image(key) {
+      if (!images.has(key)) {
+        images.set(key, loadImage(key).catch((error) => { images.delete(key); throw error; }));
+      }
+      return images.get(key);
+    },
     leave() {
       close();
-      localStorage.removeItem(CACHE);
+      forget();
     },
   };
 }

@@ -30,6 +30,7 @@
                   "place": { ".validate": "newData.isString() && newData.val().length <= 200" },
                   "coords": { ".validate": "newData.isString() && newData.val().matches(/^-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}$/)" },
                   "url": { ".validate": "newData.isString() && newData.val().length <= 10000" },
+                  "image": { ".validate": "newData.isString() && newData.val().matches(/^[0-9A-Za-z_-]{1,40}$/)" },
                   "done": { ".validate": "newData.isBoolean()" },
                   "route": { ".validate": "newData.isBoolean()" },
                   "$other": { ".validate": false }
@@ -47,6 +48,9 @@
             }
           },
           "$other": { ".validate": false }
+        },
+        "images": {
+          "$key": { ".validate": "newData.isString() && newData.val().length <= 1000000 && newData.val().matches(/^data:image.(webp|png|jpeg);base64,/)" }
         },
         "log": {
           "$key": {

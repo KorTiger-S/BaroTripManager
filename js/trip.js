@@ -50,6 +50,7 @@ export function normalizeItem(raw = {}) {
     place: text(raw.place, 200) || coords,
     coords,
     url: safeUrl(text(raw.url, 1000)),
+    image: /^[\w-]{1,40}$/.test(raw.image) ? raw.image : '', // 공유 일정에 올려 둔 참고 그림의 번호
     done: Boolean(raw.done),
     route: raw.route === undefined || Boolean(raw.route),
   };

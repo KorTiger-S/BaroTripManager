@@ -320,6 +320,11 @@ function itemLinks(item) {
       'aria-label': `${item.title} 지도`,
     }, '지도'));
   }
+  if (item.image) {
+    links.push(h('button', {
+      type: 'button', className: 'room-only', key: `image-${item.id}`, 'aria-label': `${item.title} 참고 그림`, 'aria-haspopup': 'dialog', onclick: () => openImage(item),
+    }, '참고 그림'));
+  }
   if (item.url) {
     links.push(h('a', {
       href: item.url, target: '_blank', rel: 'noopener', 'aria-label': `${item.title} 안내 페이지`,
@@ -410,6 +415,42 @@ $('tax').onclick = () => {
   $('tax-dialog').showModal();
   $('tax-dialog').scrollTop = 0;
 };
+
+async function openImage(item) {
+  const [img, note, size] = ['image-view', 'image-note', 'image-size'].map($);
+  const ready = () => img.dataset.key === item.image;
+  const zoom = (big) => {
+    img.classList.toggle('big', big);
+    size.textContent = big ? '화면에 맞추기' : '크게 보기';
+  };
+  $('image-heading').textContent = item.title;
+  img.dataset.key = item.image;
+  img.alt = `${item.title} 참고 그림`;
+  img.hidden = size.hidden = true;
+  note.hidden = false;
+  note.textContent = '그림을 불러오는 중';
+  zoom(false);
+  // 누른 자리가 가운데에 오게 키운다.
+  const toggle = (x, y) => {
+    const before = img.clientWidth;
+    zoom(!img.classList.contains('big'));
+    const [frame, scale] = [img.parentElement, img.clientWidth / before];
+    frame.scrollLeft = x * scale - frame.clientWidth / 2;
+    $('image-dialog').scrollTop = y * scale - $('image-dialog').clientHeight / 2;
+  };
+  img.onclick = ({ offsetX, offsetY }) => toggle(offsetX, offsetY);
+  size.onclick = () => toggle(img.clientWidth / 2, img.clientHeight / 2);
+  $('image-dialog').showModal();
+  try {
+    const src = await room.image(item.image);
+    if (!ready()) return;
+    img.src = src;
+    img.hidden = size.hidden = false;
+    note.hidden = true;
+  } catch {
+    if (ready()) note.textContent = '그림을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.';
+  }
+}
 
 // 저장을 누르면 onSave(form 값), 삭제를 누르면 onDelete를 부른다.
 function openDialog(id, values, { onSave, onDelete, onClose }) {
@@ -631,6 +672,8 @@ function joinRoom(id) {
       if (spotChanged) refreshForecast();
       if (first && mine && !sameTrip(mine, next)) offerMine(mine);
       first = false;
+      // 길에서 바로 볼 수 있게 미리 받아 둔다.
+      for (const { image } of trip.days.flatMap((d) => d.items)) if (image) room?.image(image).catch(() => {});
     },
     onReject: () => toast('저장할 수 없는 내용이라 되돌렸습니다.'),
   });

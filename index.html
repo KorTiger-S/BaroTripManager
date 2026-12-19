@@ -211,6 +211,16 @@
     <div class="dialog-actions"><button type="button" class="quiet">닫기</button></div>
   </dialog>
 
+  <dialog id="image-dialog" aria-labelledby="image-heading">
+    <h2 id="image-heading" tabindex="-1" autofocus></h2>
+    <p id="image-note" class="hint" role="status"></p>
+    <div class="image-frame"><img id="image-view" hidden></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="button" id="image-size" class="quiet" hidden>크게 보기</button>
+      <button class="primary">닫기</button>
+    </form>
+  </dialog>
+
   <dialog id="tax-dialog" class="guide" aria-labelledby="tax-heading">
     <h2 id="tax-heading" tabindex="-1" autofocus>일본 면세 받는 법</h2>
     <p>매장에서는 세금까지 다 냅니다. 출국할 때 공항에서 확인을 받으면 나중에 돌려받습니다. 2026년 11월 1일부터 바뀐 방식입니다.</p>

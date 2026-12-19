@@ -96,3 +96,16 @@ test('고른 위치가 없는 일정은 좌표 칸을 만들지 않고, 지우�
   assert.equal(fromTree(moved).days[0].items[0].coords, '26.200000,127.600000');
   assert.deepEqual(Object.values(diffTree(moved, toTree(trip, moved))), [null]);
 });
+
+test('참고 그림 번호는 있을 때만 저장하고, 다른 칸을 고쳐도 남는다', () => {
+  const trip = normalizeTrip(SEED);
+  const tree = toTree(trip);
+  assert.ok(!JSON.stringify(tree).includes('image'));
+  const { id } = trip.days[0].items[0];
+  const pinned = applyPatch(tree, { [`days/${trip.days[0].id}/items/${id}/image`]: 'map-1' });
+  const shown = fromTree(pinned);
+  assert.equal(shown.days[0].items[0].image, 'map-1');
+  shown.days[0].items[0].note = '새 메모';
+  assert.deepEqual(Object.values(diffTree(pinned, toTree(shown, pinned))), ['새 메모']);
+  assert.equal(normalizeItem({ title: 'a', image: '../log' }).image, '');
+});
