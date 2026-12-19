@@ -75,15 +75,25 @@
       <p id="empty" class="empty">아직 일정이 없습니다. 첫 일정을 추가해 보세요.</p>
     </section>
 
-    <aside id="todos" class="todos" aria-labelledby="todo-title" tabindex="-1">
-      <h2 id="todo-title">출발 전 할 일</h2>
-      <ul id="todo-list"></ul>
-      <form id="todo-form" class="todo-form">
-        <label for="todo-text" class="sr">새 할 일</label>
-        <input id="todo-text" maxlength="300" placeholder="할 일 입력" autocomplete="off" required>
-        <button class="quiet">추가</button>
-      </form>
-    </aside>
+    <div class="extras">
+      <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
+        <details id="todo-box" open>
+          <summary><h2 id="todo-title">출발 전 할 일</h2><span class="fold"></span></summary>
+          <ul id="todo-list"></ul>
+          <form id="todo-form" class="todo-form">
+            <label for="todo-text" class="sr">새 할 일</label>
+            <input id="todo-text" maxlength="300" placeholder="할 일 입력" autocomplete="off" required>
+            <button class="quiet">추가</button>
+          </form>
+        </details>
+      </aside>
+      <section id="ideas" class="panel ideas" aria-labelledby="ideas-title" hidden>
+        <details id="idea-box" open>
+          <summary><h2 id="ideas-title">할 만한 것</h2><span class="fold"></span></summary>
+          <div id="idea-list"></div>
+        </details>
+      </section>
+    </div>
   </main>
 
   <footer>

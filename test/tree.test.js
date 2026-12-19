@@ -6,7 +6,7 @@ import { SEED } from '../js/seed.js';
 
 const seed = () => normalizeTrip(SEED);
 const edit = (trip, fn) => { const next = structuredClone(trip); fn(next); return next; };
-const item = (time, title) => normalizeItem({ time, title });
+const item = (time, title, kind) => normalizeItem({ time, title, kind });
 
 test('트리로 바꿨다가 되돌려도 같은 일정이다', () => {
   const trip = seed();
@@ -79,6 +79,7 @@ test('변경 설명', () => {
   assert.equal(of((t) => { t.days[0].items[1].done = true; }), '완료: 나하공항 도착');
   assert.equal(of((t) => { t.days[0].items[1].note = 'x'; }), '1일차 일정 수정: 나하공항 도착');
   assert.equal(of((t) => { t.days[1].items.push(item('20:00', '야식')); }), '2일차 일정 추가: 야식');
+  assert.equal(of((t) => { t.days[1].items.push(item('', '슈리성', 'idea')); }), '2일차 할 만한 것 추가: 슈리성');
   assert.equal(of((t) => { t.todos.shift(); }), '할 일 삭제: 국제운전면허증 준비');
   assert.match(of((t) => { t.days[0].items = []; }), /^1일차 일정 삭제: .+ 외 3건$/);
 });

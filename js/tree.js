@@ -1,6 +1,6 @@
 // 일정을 Firebase에 맞는 트리로 바꾸고, 바뀐 부분만 주고받기 위한 계산.
 // 패치는 { '경로/경로': 새 값 } 모양이고, null은 삭제를 뜻한다.
-import { normalizeTrip } from './trip.js';
+import { isIdea, normalizeTrip } from './trip.js';
 
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 const isNode = (v) => v !== null && typeof v === 'object';
@@ -114,7 +114,7 @@ export function describeChange(before, after) {
     }
     for (const [id, x] of old) if (!now.has(id)) notes.push(`${name(x)} 삭제: ${label(x)}`);
   };
-  compare(items(before), items(after), (x) => `${x.day}일차 일정`, (x) => x.title);
+  compare(items(before), items(after), (x) => `${x.day}일차 ${isIdea(x) ? '할 만한 것' : '일정'}`, (x) => x.title);
   compare(todos(before), todos(after), () => '할 일', (x) => x.text);
 
   const info = (t) => [t.title, t.start, t.days.length];

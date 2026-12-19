@@ -1,6 +1,6 @@
 import {
   KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, mapBaseUrl,
-  nextItem, normalizeItem, normalizeTrip, nowIn, placeUrl, resizeDays, routeStops, sameTrip, sortItems, weekday,
+  isIdea, nextItem, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
 import { SEED, upgradeSaved } from './seed.js';
 import { h, svg } from './dom.js';
@@ -15,6 +15,7 @@ import { ROOM_ID, cachedRoom, canSync, openRoom } from './sync.js';
 
 const STORE = 'baro-trip:v1';
 const RESUME = 'baro-trip:day';
+const FOLD = 'baro-trip:fold:';
 const ZONE = 'Asia/Tokyo';
 const $ = (id) => document.getElementById(id);
 
@@ -120,6 +121,7 @@ function render() {
   renderDays();
   renderDay();
   renderTodos();
+  renderIdeas();
   if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -165,7 +167,7 @@ function renderDays() {
 }
 
 function renderDay() {
-  const day = trip.days[selected];
+  const day = { ...trip.days[selected], items: planned(trip.days[selected].items) };
   const date = dateOf(selected);
   const now = nowIn(ZONE);
   const next = date === now.date ? nextItem(day.items, now.time) : null;
@@ -308,7 +310,7 @@ function renderWeather() {
   ].filter(Boolean).join(', ') : '';
 }
 
-function itemRow(item, isNext, number) {
+function itemLinks(item) {
   const links = [];
   if (item.place) {
     links.push(h('a', {
@@ -326,7 +328,10 @@ function itemRow(item, isNext, number) {
   links.push(h('button', {
     type: 'button', key: `edit-${item.id}`, 'aria-label': `${item.title} 수정`, onclick: () => openItem(item),
   }, '수정'));
+  return links;
+}
 
+function itemRow(item, isNext, number) {
   const row = h('li', { className: `stop ${item.kind}` },
     item.time ? h('time', { dateTime: item.time }, item.time) : h('span', { className: 'no-time' }, '시간 미정'),
     h('button', {
@@ -341,7 +346,7 @@ function itemRow(item, isNext, number) {
       h('p', { className: 'kind' }, KINDS[item.kind], isNext ? h('span', { className: 'next' }, '다음 일정') : null),
       h('h3', {}, item.title),
       item.note ? h('p', { className: 'note' }, item.note) : null,
-      h('div', { className: 'links' }, ...links)));
+      h('div', { className: 'links' }, ...itemLinks(item))));
   row.classList.toggle('done', item.done);
   return row;
 }
@@ -367,6 +372,38 @@ function renderTodos() {
     }, '삭제'))));
 }
 
+function renderIdeas() {
+  const days = trip.days.map((d, day) => ({ day, ideas: d.items.filter(isIdea) })).filter((d) => d.ideas.length);
+  $('ideas').hidden = !days.length;
+  $('idea-list').replaceChildren(...days.flatMap(({ day, ideas }) => [
+    h('div', { className: 'idea-day' },
+      h('h3', {}, `${day + 1}일차, ${full(dateOf(day))}`),
+      h('button', {
+        type: 'button', className: 'remove', key: `add-idea-${day}`, 'aria-label': `${day + 1}일차에 할 만한 것 추가`,
+        onclick: () => openItem(null, { day, kind: 'idea' }),
+      }, '추가')),
+    h('ul', {}, ...ideas.map((item) => h('li', {},
+      h('h4', {}, item.title),
+      item.note ? h('p', { className: 'note' }, item.note) : null,
+      h('div', { className: 'links' }, ...itemLinks(item), h('button', {
+        type: 'button', key: `plan-${item.id}`, 'aria-label': `${item.title} 일정에 넣기`,
+        onclick: () => openItem(item, { kind: 'see' }),
+      }, '일정에 넣기'))))),
+  ]));
+}
+
+// 접어 둔 상자는 이 기기에서 다음에 열 때도 접혀 있다.
+for (const box of document.querySelectorAll('details[id]')) {
+  try { box.open = !localStorage.getItem(FOLD + box.id); } catch { /* 펼친 채로 둔다 */ }
+  box.ontoggle = () => {
+    try {
+      if (box.open) localStorage.removeItem(FOLD + box.id);
+      else localStorage.setItem(FOLD + box.id, '1');
+    } catch { /* 기억하지 못할 뿐 접히기는 한다 */ }
+  };
+}
+$('todo-jump').onclick = () => { $('todo-box').open = true; };
+
 /* ---------- 대화상자 ---------- */
 
 // 저장을 누르면 onSave(form 값), 삭제를 누르면 onDelete를 부른다.
@@ -389,17 +426,20 @@ function openDialog(id, values, { onSave, onDelete, onClose }) {
   dialog.showModal();
 }
 
-function openItem(item = null) {
-  const from = selected;
+// kind를 주면 종류를 그것으로 바꿔서 연다.
+function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' } = {}) {
+  const from = item ? trip.days.findIndex((d) => d.items.some((i) => i.id === item.id)) : day;
   const form = $('item-dialog').querySelector('form');
-  $('item-heading').textContent = item ? '일정 수정' : '일정 추가';
+  const nameOf = (kind) => (kind === 'idea' ? '할 만한 것' : '일정');
+  const placing = as !== 'idea' && item && isIdea(item);
+  $('item-heading').textContent = placing ? '일정에 넣기' : `${nameOf(as)} ${item ? '수정' : '추가'}`;
   form.querySelector('[data-act=delete]').hidden = !item;
   form.elements.day.replaceChildren(...trip.days.map((_, i) => new Option(`${i + 1}일차 ${short(dateOf(i))}`, i)));
   form.elements.kind.replaceChildren(...Object.entries(KINDS).map(([k, v]) => new Option(v, k)));
-  const { time, title, kind, note, place, coords, url, route } = item ?? {
-    time: '', title: '', kind: 'see', note: '', place: '', coords: '', url: '', route: true,
+  const { time, title, note, place, coords, url, route } = item ?? {
+    time: '', title: '', note: '', place: '', coords: '', url: '', route: true,
   };
-  openDialog('item-dialog', { day: from, time, title, kind, note, place, coords, url, route }, {
+  openDialog('item-dialog', { day: from, time, title, kind: as, note, place, coords, url, route }, {
     onClose: closePicker,
     onSave(values) {
       const to = Number(values.day);
@@ -417,11 +457,14 @@ function openItem(item = null) {
           target.items.push(result);
         }
         target.items = sortItems(target.items);
-      }, { message: item ? '일정을 고쳤습니다.' : '일정을 추가했습니다.', day: to });
+      }, {
+        message: placing && !isIdea(edited) ? '일정에 넣었습니다.' : `${nameOf(edited.kind)}을 ${item ? '고쳤습니다' : '추가했습니다'}.`,
+        day: isIdea(edited) ? selected : to,
+      });
     },
     onDelete() {
       change((t) => { for (const d of t.days) d.items = d.items.filter((i) => i.id !== item.id); },
-        { message: '일정을 지웠습니다.', undo: true });
+        { message: `${nameOf(item.kind)}을 지웠습니다.`, undo: true });
     },
   });
   const known = knownPlaces();

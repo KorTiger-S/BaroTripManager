@@ -1,7 +1,7 @@
 // 화면과 무관한 일정 데이터 로직. 브라우저와 node 테스트에서 함께 쓴다.
 import { coordsText, parseCoords } from './geo.js';
 
-export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유' };
+export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유', idea: '할 만한 것' };
 export const ZOOMS = { 0: '자동', 9: '섬 전체', 10: '여러 도시', 12: '한 도시', 14: '동네' };
 export const REVISION = 2;
 export const MAX_DAYS = 60;
@@ -54,6 +54,10 @@ export function normalizeItem(raw = {}) {
     route: raw.route === undefined || Boolean(raw.route),
   };
 }
+
+// '할 만한 것'은 아직 정하지 않은 후보라서 하루 일정, 번호, 지도에서 뺀다.
+export const isIdea = (item) => item.kind === 'idea';
+export const planned = (items) => items.filter((i) => !isIdea(i));
 
 // 시간순으로 정렬한다. 시간이 없는 항목은 바로 앞 항목에 붙어 다닌다.
 export function sortItems(items) {

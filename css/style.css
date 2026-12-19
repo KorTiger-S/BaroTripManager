@@ -137,7 +137,7 @@ main {
   gap: 16px;
   align-items: start;
 }
-.todos { margin-top: 24px; }
+.extras { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
 @media (min-width: 860px) {
   main {
     grid-template: "day route" auto "plan route" auto "plan todos" 1fr / minmax(0, 1fr) 400px;
@@ -146,7 +146,7 @@ main {
   .day { grid-area: day; }
   .route { grid-area: route; }
   .plan { grid-area: plan; }
-  .todos { grid-area: todos; margin-top: 8px; }
+  .extras { grid-area: todos; margin-top: 8px; }
 }
 
 .day-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -300,8 +300,20 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .stop.picked h3 { background: var(--amber); color: #241a00; }
 .stop.done h3, .todos input:checked + span { color: var(--soft); text-decoration: line-through; }
 
-.todos { scroll-margin-top: 100px; padding: 18px 18px 14px; background: var(--card); border-radius: 14px; }
-.todos:focus { outline: none; }
+.panel { scroll-margin-top: 100px; padding: 14px 18px; background: var(--card); border-radius: 14px; }
+.panel:focus { outline: none; }
+.panel summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; }
+.panel summary::-webkit-details-marker { display: none; }
+.fold { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
+.fold::after { content: "펼치기"; }
+[open] > summary .fold::after { content: "접기"; }
+
+.idea-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; border-bottom: 2px solid var(--line); }
+.idea-day h3 { font-size: 1.0625rem; font-weight: 800; }
+.ideas li { padding: 12px 0 2px; border-bottom: 1px solid var(--line); }
+.ideas li:last-child { border-bottom: 0; }
+.ideas h4 { font-size: 1.0625rem; line-height: 1.4; font-weight: 700; }
+
 .todos li { display: flex; align-items: start; gap: 8px; border-bottom: 1px solid var(--line); }
 .todos li label { flex: 1; display: flex; gap: 10px; padding: 11px 0; cursor: pointer; }
 .todos input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--link); }
@@ -427,6 +439,6 @@ noscript { display: block; padding: 24px var(--pad); }
   html { scroll-behavior: auto; }
 }
 @media print {
-  .days, .sign-actions, .links, .route, footer, .todo-form, .remove, .day-actions, .toast { display: none !important; }
+  .days, .sign-actions, .links, .route, footer, .todo-form, .remove, .fold, .day-actions, .toast { display: none !important; }
   .sign-face, .stop::before, .marker::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
