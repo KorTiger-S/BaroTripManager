@@ -304,9 +304,23 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .panel:focus { outline: none; }
 .panel summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; }
 .panel summary::-webkit-details-marker { display: none; }
-.fold { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
+.fold, .pill { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
 .fold::after { content: "펼치기"; }
 [open] > summary .fold::after { content: "접기"; }
+
+.tax-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-align: left; }
+.pill { font-size: 1rem; }
+
+.guide { width: min(640px, calc(100vw - 24px)); overscroll-behavior: contain; }
+.guide h2:focus { outline: none; }
+.guide h3 { margin-top: 22px; font-size: 1.125rem; font-weight: 800; }
+.guide h2 + p { margin-top: 6px; }
+.guide li { margin: 8px 0 0 20px; list-style: disc; }
+.guide .key { margin-top: 12px; padding: 12px 14px; background: var(--amber); color: #241a00; border-radius: 10px; }
+.guide .order { margin-top: 6px; font-weight: 700; color: var(--link); }
+.guide .names { display: block; color: var(--soft); font-size: .9375rem; }
+.guide .hint { margin-top: 22px; }
+.guide .dialog-actions { margin-top: 12px; }
 
 .idea-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; border-bottom: 2px solid var(--line); }
 .idea-day h3 { font-size: 1.0625rem; font-weight: 800; }

@@ -76,6 +76,7 @@
     </section>
 
     <div class="extras">
+      <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span class="pill">보기</span></button>
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
         <details id="todo-box" open>
           <summary><h2 id="todo-title">출발 전 할 일</h2><span class="fold"></span></summary>
@@ -208,6 +209,75 @@
     <h2 id="history-heading">변경 기록</h2>
     <ul id="history-list" class="history"></ul>
     <div class="dialog-actions"><button type="button" class="quiet">닫기</button></div>
+  </dialog>
+
+  <dialog id="tax-dialog" class="guide" aria-labelledby="tax-heading">
+    <h2 id="tax-heading" tabindex="-1" autofocus>일본 면세 받는 법</h2>
+    <p>매장에서는 세금까지 다 냅니다. 출국할 때 공항에서 확인을 받으면 나중에 돌려받습니다. 2026년 11월 1일부터 바뀐 방식입니다.</p>
+    <p class="key"><strong>공항에서는 짐을 부치기 전에 면세 확인부터 하세요.</strong> 한번 부친 짐은 되찾을 수 없어서 환급을 못 받습니다.</p>
+
+    <h3>1. 매장에서</h3>
+    <ul>
+      <li>‘Japan Tax-Free Shop’ 표시가 있는 곳에서 삽니다. 한 매장에서 하루에 산 것이 세금 빼고 5,000엔 이상이어야 합니다.</li>
+      <li>여권 원본을 보여 줍니다. Visit Japan Web의 면세 QR은 안 받는 매장도 있습니다.</li>
+      <li><strong>환급받을 방법(카드, 계좌, 현금)을 꼭 등록합니다.</strong> 매장에서 바로 하거나, 받은 QR로 직접 합니다. 등록하지 않으면 공항에서 확인을 받아도 돈을 받을 수 없습니다.</li>
+      <li>일본에서 먹거나 쓸 것은 면세로 사지 말고 따로 계산합니다.</li>
+      <li>영수증과 안내문은 보관합니다. 환급 업체 이름이 있어서 문의할 때 필요합니다.</li>
+    </ul>
+
+    <h3>2. 출국하기 전까지</h3>
+    <ul>
+      <li>식품, 음료, 화장품, 약은 쓰지 않습니다. <strong>하나라도 쓰면 그 영수증에 있는 물건 전부를 환급받지 못합니다.</strong></li>
+      <li>이미 썼다면 공항 단말기에 여권을 대기 전에 세관 직원에게 말합니다.</li>
+      <li>옷, 가방, 신발, 가전은 일본에서 써도 됩니다. 출국할 때 가지고 있기만 하면 됩니다.</li>
+      <li>산 물건을 우편으로 직접 부치면 환급 대상에서 빠집니다.</li>
+      <li>산 날부터 90일 안에 출국해야 합니다.</li>
+    </ul>
+
+    <h3>3. 나하공항에서</h3>
+    <p class="order">면세 확인 → 짐 부치기 → 출국 심사 → 현금 환급</p>
+    <ul>
+      <li>국제선 3층 체크인 카운터 쪽, 에스컬레이터 앞에 ‘TAX REFUND’ 단말기가 있습니다. 세관 검사대는 가까운 안내소 옆입니다.</li>
+      <li>면세로 산 물건을 모두 가지고 가서, 각자 자기 여권을 단말기에 댑니다.</li>
+      <li><strong>초록색</strong>이면 끝입니다. 이제 짐을 부칩니다.</li>
+      <li><strong>빨간색</strong>이면 세관 검사대에서 물건을 보여 줍니다. 꺼내기 쉽게 한곳에 모아 두세요.</li>
+      <li>단말기 줄이 길면 휴대폰으로도 됩니다. 공항의 면세 전용 와이파이에 연결하고 Visit Japan Web에서 ‘환급 절차’, ‘Confirm’을 차례로 누릅니다. ‘Completed’가 나오면 끝이고, ‘Not Completed’가 나오면 세관 검사대로 갑니다.</li>
+      <li>100ml가 넘는 술과 화장품은 기내에 들고 탈 수 없습니다. 확인을 받은 뒤 부치는 짐에 넣으세요.</li>
+      <li>평소보다 30분에서 1시간 일찍 도착하세요. 이 절차 때문에 비행기를 놓쳐도 보상은 없습니다.</li>
+    </ul>
+
+    <h3>4. 돈 돌려받기</h3>
+    <ul>
+      <li>소비세는 10%, 식품과 음료는 8%입니다(술은 10%). 환급 업체 수수료를 빼고 받을 수 있습니다.</li>
+      <li>카드와 계좌로는 나중에 들어옵니다. 걸리는 시간은 업체마다 다릅니다.</li>
+      <li>현금은 출국 심사를 지나 2층에 있는 환급기에서 엔화로 받습니다. 운영 시간은 06:45~21:30입니다.</li>
+      <li>이 환급기는 아래 업체를 쓰는 매장에서 사고, 그 업체에 미리 등록했을 때만 됩니다. 현금으로 받고 싶으면 살 때 매장에 물어보세요.
+        <span class="names">J&amp;J Tax Free, Smart Technologies &amp; Resources, Global Tax Free-Planet, AddSmart, LINKTIVITY, IntaSect Communications</span></li>
+    </ul>
+
+    <h3>5. 한국에 들어올 때</h3>
+    <ul>
+      <li>일본에서 환급받은 것과 별개로 한국 세관의 한도가 있습니다. 산 물건을 모두 합쳐 800달러까지 면세입니다.</li>
+      <li>술(모두 합쳐 2L 이하, 400달러 이하), 담배 200개비, 향수 100ml는 800달러와 따로 계산합니다. 19세 미만은 술과 담배 면세가 없습니다.</li>
+      <li>넘으면 신고하세요. 스스로 신고하면 관세를 30% 깎아 주고, 신고하지 않다가 걸리면 세금의 40%를 더 냅니다.</li>
+      <li>육포, 햄, 소시지 같은 고기 제품과 생과일은 가져올 수 없습니다. 신고하지 않으면 과태료가 나옵니다.</li>
+    </ul>
+
+    <h3>참고</h3>
+    <ul>
+      <li>5,000엔 기준은 여권마다 따로 봅니다. 일행이 산 것과 합칠 수 없습니다.</li>
+      <li>출국 심사를 지나서 있는 공항 면세점은 처음부터 세금이 빠진 값이라 이 절차가 필요 없습니다.</li>
+    </ul>
+
+    <p class="hint">2026년 12월에 확인한 내용입니다. 바뀔 수 있으니 출국 전에 아래 공식 안내를 한 번 더 보세요.</p>
+    <div class="links">
+      <a href="https://www.nta.go.jp/publication/pamph/shohi/menzei/201805/format/002/onlinetetsuzuki/guidekor.htm" target="_blank" rel="noopener">휴대폰으로 하는 법(한국어)</a>
+      <a href="https://www.customs.go.jp/kaigairyoko/taxrefund/map/AIR_09_01.svg" target="_blank" rel="noopener">나하공항 단말기 위치</a>
+      <a href="https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00021.html" target="_blank" rel="noopener">일본 관광청 안내(일본어)</a>
+      <a href="https://www.glory.co.jp/selftaxrefund/" target="_blank" rel="noopener">현금 환급기(일본어)</a>
+      <a href="https://www.customs.go.kr/kcs/cm/cntnts/cntntsView.do?mi=2837&amp;cntntsId=829" target="_blank" rel="noopener">한국 세관 한도</a>
+    </div>
+    <form method="dialog" class="dialog-actions"><button class="primary">닫기</button></form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>

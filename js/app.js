@@ -406,6 +406,11 @@ $('todo-jump').onclick = () => { $('todo-box').open = true; };
 
 /* ---------- 대화상자 ---------- */
 
+$('tax').onclick = () => {
+  $('tax-dialog').showModal();
+  $('tax-dialog').scrollTop = 0;
+};
+
 // 저장을 누르면 onSave(form 값), 삭제를 누르면 onDelete를 부른다.
 function openDialog(id, values, { onSave, onDelete, onClose }) {
   const dialog = $(id);
