@@ -350,9 +350,8 @@ function itemRow(item, isNext, number) {
     }, number ? String(number) : null),
     h('div', { className: 'stop-body' },
       h('p', { className: 'kind' }, KINDS[item.kind], isNext ? h('span', { className: 'next' }, '다음 일정') : null),
-      h('h3', {}, item.title),
-      item.note ? h('p', { className: 'note' }, item.note) : null,
-      h('div', { className: 'links' }, ...itemLinks(item))));
+      h('div', { className: 'stop-head' }, h('h3', {}, item.title), h('div', { className: 'links' }, ...itemLinks(item))),
+      item.note ? h('p', { className: 'note' }, item.note) : null));
   row.classList.toggle('done', item.done);
   return row;
 }

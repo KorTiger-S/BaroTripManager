@@ -304,6 +304,11 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .kind { font-size: .875rem; font-weight: 700; line-height: 1.4; color: var(--kind); }
 .next { margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: var(--amber); color: #241a00; }
 .stop h3 { font-size: 1.0625rem; line-height: 1.4; font-weight: 700; }
+/* 지도, 수정 같은 링크는 제목 오른쪽에 둔다. 자리가 모자라면 다음 줄로 넘어간다.
+   누르는 자리(40px)는 그대로 두고 위아래로 겹쳐서 줄 높이는 제목만큼만 쓴다. */
+.stop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.stop-head h3 { min-width: 0; }
+.stop-head .links { gap: 0 14px; margin: -8px 0; }
 .note { margin-top: 2px; max-width: 60ch; color: var(--soft); white-space: pre-line; }
 .links { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .links > * {
