@@ -10,6 +10,7 @@ import { pannable, zoomView } from './pan.js';
 import { closePicker, openPicker } from './picker.js';
 import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
+import { cachedRate, formatNumber, loadRate, myRate, parseAmount, setMyRate, toWon } from './money.js';
 import { describeChange } from './tree.js';
 import { ROOM_ID, cachedRoom, canSync, openRoom } from './sync.js';
 
@@ -415,6 +416,69 @@ $('tax').onclick = () => {
   $('tax-dialog').showModal();
   $('tax-dialog').scrollTop = 0;
 };
+
+/* ---------- 엔화 계산기 ---------- */
+
+const money = { fetched: null };
+
+function showWon() {
+  const yen = parseAmount($('money-yen').value);
+  const per100 = parseAmount($('money-rate').value);
+  $('money-won').textContent = !$('money-yen').value.trim() ? '0원'
+    : Number.isFinite(yen) && per100 > 0 ? `약 ${formatNumber(toWon(yen, per100 / 100))}원`
+      : '숫자를 확인해 주세요';
+}
+
+function showRate() {
+  const mine = myRate();
+  const got = money.fetched;
+  if (mine) $('money-rate').value = formatNumber(mine, 2);
+  else if (got) $('money-rate').value = formatNumber(got.rate * 100, 2);
+  const [, m, d] = got?.date.split('-').map(Number) ?? [];
+  $('money-note').textContent = mine ? '직접 적은 환율로 계산합니다.'
+    : got ? `${m}월 ${d}일 기준 환율입니다(은행 간 기준값).`
+      : '환율을 받지 못했습니다. 위에 직접 적어 주세요.';
+  $('money-reset').hidden = !(mine && got);
+  showWon();
+}
+
+$('money').onclick = () => {
+  money.fetched ??= cachedRate();
+  showRate();
+  $('money-dialog').showModal();
+  $('money-yen').select();
+  loadRate().then((got) => {
+    if (!got) return;
+    money.fetched = got;
+    if ($('money-dialog').open && document.activeElement !== $('money-rate')) showRate();
+  });
+};
+$('money-yen').oninput = showWon;
+$('money-rate').oninput = () => {
+  const per100 = parseAmount($('money-rate').value);
+  setMyRate(per100 > 0 ? per100 : null);
+  $('money-note').textContent = per100 > 0 ? '직접 적은 환율로 계산합니다.' : '';
+  $('money-reset').hidden = !(per100 > 0 && money.fetched);
+  showWon();
+};
+// 엔터를 눌러도 창이 닫히지 않고 휴대폰 자판만 내려간다.
+for (const id of ['money-yen', 'money-rate']) {
+  $(id).onkeydown = (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.target.blur();
+  };
+}
+$('money-reset').onclick = () => {
+  setMyRate(null);
+  showRate();
+};
+for (const button of document.querySelectorAll('[data-yen]')) {
+  button.onclick = () => {
+    $('money-yen').value = formatNumber(Number(button.dataset.yen));
+    showWon();
+  };
+}
 
 async function openImage(item) {
   const [img, note, size] = ['image-view', 'image-note', 'image-size'].map($);

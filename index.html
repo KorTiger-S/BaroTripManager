@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.frankfurter.dev https://open.er-api.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0b4a94">
@@ -76,6 +76,7 @@
     </section>
 
     <div class="extras">
+      <button type="button" id="money" class="panel tax-open" aria-haspopup="dialog">엔화 → 원화 계산기<span class="pill">열기</span></button>
       <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span class="pill">보기</span></button>
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
         <details id="todo-box" open>
@@ -218,6 +219,29 @@
     <form method="dialog" class="dialog-actions">
       <button type="button" id="image-size" class="quiet" hidden>크게 보기</button>
       <button class="primary">닫기</button>
+    </form>
+  </dialog>
+
+  <dialog id="money-dialog" class="money" aria-labelledby="money-heading">
+    <h2 id="money-heading">엔화 → 원화 계산기</h2>
+    <form method="dialog">
+      <label>엔화
+        <span class="money-input"><input id="money-yen" inputmode="decimal" autocomplete="off" placeholder="예: 1500, 1.2만" autofocus><span aria-hidden="true">엔</span></span>
+      </label>
+      <div class="money-quick" aria-label="자주 쓰는 금액">
+        <button type="button" class="quiet" data-yen="1000">1천</button>
+        <button type="button" class="quiet" data-yen="5000">5천</button>
+        <button type="button" class="quiet" data-yen="10000">1만</button>
+        <button type="button" class="quiet" data-yen="50000">5만</button>
+      </div>
+      <p class="money-result" aria-live="polite"><output id="money-won" for="money-yen money-rate">0원</output></p>
+      <label>환율(100엔당 원)
+        <span class="money-input"><input id="money-rate" inputmode="decimal" autocomplete="off" placeholder="예: 930"><span aria-hidden="true">원</span></span>
+      </label>
+      <p id="money-note" class="hint"></p>
+      <button type="button" id="money-reset" class="quiet" hidden>받아 온 환율로 되돌리기</button>
+      <p class="hint">카드 결제나 환전은 수수료 때문에 보통 1~2% 더 나옵니다. 카드 명세서의 환율을 알면 위에 직접 적으세요.</p>
+      <div class="dialog-actions"><button class="primary">닫기</button></div>
     </form>
   </dialog>
 
