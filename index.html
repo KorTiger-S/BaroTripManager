@@ -33,7 +33,10 @@
 
   <p id="waiting" class="waiting-text">공유 일정을 불러오는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.</p>
 
-  <nav id="days" class="days" aria-label="날짜 선택"></nav>
+  <div class="topbar">
+    <nav id="days" class="days" aria-label="날짜 선택"></nav>
+    <button type="button" id="money" class="yen" aria-haspopup="dialog" aria-label="엔화 → 원화 계산기" title="엔화 → 원화 계산기">¥</button>
+  </div>
 
   <main>
     <section class="day" aria-labelledby="day-title">
@@ -76,7 +79,6 @@
     </section>
 
     <div class="extras">
-      <button type="button" id="money" class="panel tax-open" aria-haspopup="dialog">엔화 → 원화 계산기<span class="pill">열기</span></button>
       <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span class="pill">보기</span></button>
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
         <details id="todo-box" open>
