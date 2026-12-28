@@ -858,7 +858,7 @@ function renderList() {
     tag: '일행과 함께',
     onOpen() {
       if (room?.id !== t.id && !canSwitch()) return;
-      location.replace(`#r=${t.id}`);
+      location.hash = `#r=${t.id}`;
     },
     onDrop() {
       dropTrip(t.id);
@@ -882,7 +882,7 @@ function renderList() {
         room.leave();
         leaveRoom();
       }
-      history.replaceState(null, '', location.pathname);
+      history.pushState(null, '', location.pathname);
       showList(false);
       scrollTo(0, 0);
     },
@@ -910,7 +910,7 @@ $('new-trip').onclick = () => {
         return;
       }
       remember(summary(id, fresh));
-      location.replace(`#r=${id}`);
+      location.hash = `#r=${id}`;
       toast('새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
     },
   });
@@ -935,12 +935,15 @@ async function refreshForecast() {
   renderWeather();
 }
 
+// 주소만으로 열면 여행 목록부터 보인다. 새 버전으로 바꾸느라 다시 연 경우는 보던 일정으로 돌아간다.
+if (!location.hash && resumeDay === null) history.replaceState(null, '', LIST);
 const opened = location.hash;
 // 공유 일정을 열 때는 예시 일정과 그 지도를 먼저 불러오지 않는다.
+// 마지막으로 본 공유 일정은 목록을 보는 동안에도 받아 두어 인터넷 없이 열 수 있게 한다.
 const joining = canSync && (opened.startsWith('#r=') ? ROOM_ID.test(opened.slice(3)) : cachedRoom());
 if (joining) document.body.classList.add('waiting');
 else {
-  render();
+  if (opened !== LIST) render();
   refreshForecast();
 }
 if (canSync && cachedRoom() && !opened.startsWith('#r=')) joinRoom(cachedRoom().id);
