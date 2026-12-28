@@ -79,3 +79,17 @@ npm test        # Node.js 20 이상
 | `sw.js` | 오프라인 지원, 새 버전으로 바꾸기 |
 
 `main`에 push하면 GitHub Pages에 배포됩니다. 기기는 파일을 한 묶음으로 받아 두고 쓰며, `sw.js`의 `VERSION`이 바뀌어야 새 묶음을 받습니다. push하기 전에 `npm run stamp`와 `npm test`를 실행하세요. 빠뜨리면 `npm test`가 알려 줍니다. 새 파일은 `sw.js`의 `FILES`에도 넣어야 합니다.
+
+## Claude Code 디자인 도구
+
+이 저장소를 Claude Code로 열면 아래 도구가 함께 켜집니다. 처음 열 때 설치할지 묻습니다.
+
+| 도구 | 하는 일 | 설정 |
+|---|---|---|
+| [Hallmark](https://github.com/Nutlope/hallmark) | 새 화면 디자인 | `.claude/settings.json` (플러그인) |
+| [Astryx](https://github.com/meta/astryx) | Meta의 디자인 시스템 | `.claude/settings.json` (플러그인) |
+| [Unslop](https://github.com/heydamir/unslop) | AI가 만든 티가 나는 화면을 찾아 고치기 | `.claude/settings.json` (플러그인) |
+| [Hairline](https://github.com/lucasmarkes/hairline) | 포인터에 반응하는 아이소메트릭 선 그림 | `.claude/skills/hairline-*` (`skills-lock.json`) |
+| [21st.dev Magic](https://21st.dev/) | UI 부품 검색, 만들기 | `.mcp.json`, 환경 변수 `API_KEY_21ST` 필요 |
+
+21st.dev 키는 https://21st.dev/settings/api-keys 에서 만들어 `API_KEY_21ST`에 넣습니다. 키를 저장소에 적지 마세요. Hairline 스킬은 `npx skills update`로 새 버전을 받습니다.

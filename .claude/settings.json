@@ -1,0 +1,12 @@
+{
+  "extraKnownMarketplaces": {
+    "hallmark": { "source": { "source": "github", "repo": "Nutlope/hallmark" } },
+    "astryx": { "source": { "source": "github", "repo": "meta/astryx" } },
+    "heydamir": { "source": { "source": "github", "repo": "heydamir/unslop" } }
+  },
+  "enabledPlugins": {
+    "hallmark@hallmark": true,
+    "astryx@astryx": true,
+    "unslop@heydamir": true
+  }
+}
