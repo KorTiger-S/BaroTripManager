@@ -69,16 +69,18 @@ button { cursor: pointer; }
 }
 .sign h1 { font-size: clamp(1.4rem, 5.5vw, 2.1rem); line-height: 1.25; font-weight: 800; text-wrap: balance; }
 .sign-main p { font-variant-numeric: tabular-nums; }
-.sync-status { font-size: .9375rem; }
+.sync-status { font-size: .875rem; }
 .sync-status:empty { display: none; }
 .waiting-text { display: none; max-width: 1080px; margin: 0 auto; padding: 32px var(--pad); }
 .waiting .waiting-text { display: block; }
-.waiting :is(.days, main, footer, .sign-actions, .sign-main, .dday) { display: none; }
+.waiting :is(.days, main, footer, .sign-actions, .sign-main, .sign-side) { display: none; }
 .waiting-text a { color: var(--link); }
 /* 여행 목록을 보는 동안에는 일정 화면을 감춘다. */
 .listing :is(.sign, .topbar, main, footer, .waiting-text) { display: none !important; }
 body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .dday { font-size: clamp(1.7rem, 7vw, 2.7rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sign-side { display: grid; justify-items: end; gap: 4px; }
+#todo-jump { display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0 -12px; color: #fff; font-size: .875rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; white-space: nowrap; }
 .sign-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 20px; }
 .sign-actions > * {
   display: inline-flex;
@@ -98,19 +100,19 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .trip-list { max-width: 720px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) var(--pad) calc(40px + env(safe-area-inset-bottom)); }
 .trip-list h1:focus { outline: none; }
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.list-head h1 { font-size: 1.75rem; font-weight: 800; }
-.list-sub { margin-top: 28px; font-size: 1.0625rem; font-weight: 800; color: var(--soft); }
+.list-head h1 { font-size: 1.75rem; font-weight: 700; }
+.list-sub { margin-top: 28px; font-size: 1.125rem; font-weight: 600; color: var(--soft); }
 .trip-cards { display: grid; gap: 10px; margin-top: 12px; }
 .trip-cards:empty { display: none; }
 .trip-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 0; background: var(--card); border-radius: 14px; }
 .trip-card.current { box-shadow: inset 0 0 0 2px var(--sign); }
 .trip-card .open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0 12px 18px; background: none; border: 0; text-align: left; }
 .trip-card .open:focus-visible { outline-offset: -3px; border-radius: 14px; }
-.trip-card .name { font-size: 1.125rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
-.trip-card .when { color: var(--soft); font-size: .9375rem; font-variant-numeric: tabular-nums; }
-.trip-card .tag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 4px; background: var(--paper); color: var(--soft); font-size: .8125rem; font-weight: 700; }
+.trip-card .name { font-size: 1.125rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.trip-card .when { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.trip-card .tag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 6px; background: var(--paper); color: var(--soft); font-size: .875rem; font-weight: 700; }
 .trip-card.current .tag { background: var(--sign); color: #fff; }
-.trip-card .count { flex: none; font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trip-card .count { flex: none; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trip-card .drop { flex: none; min-height: 40px; padding: 0 8px; background: none; border: 0; color: var(--soft); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .trip-list > .hint { margin-top: 24px; }
 
@@ -141,13 +143,12 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
   width: 48px;
   height: 48px;
   padding: 0;
-  background: var(--sign);
-  color: #fff;
-  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 4px #fff;
-  font-size: 1.5rem;
-  font-weight: 800;
+  font-size: 1.375rem;
+  font-weight: 700;
   line-height: 1;
 }
 .day-tab {
@@ -166,7 +167,7 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .shield { position: relative; width: 48px; height: 44px; }
 .shield svg { display: block; width: 100%; height: 100%; }
 .shield path { fill: var(--card); stroke: var(--line); stroke-width: 2; }
-.shield b { position: absolute; inset: 0 0 5px; display: grid; place-items: center; font-size: 1.2rem; line-height: 1; }
+.shield b { position: absolute; inset: 0 0 5px; display: grid; place-items: center; font-size: 1.125rem; line-height: 1; }
 .tab-date { font-size: .875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .day-tab[aria-pressed=true] { color: var(--ink); font-weight: 700; }
 .day-tab[aria-pressed=true] path { fill: var(--sign); stroke: var(--sign); }
@@ -196,15 +197,15 @@ main {
 
 .day-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .day-date { color: var(--soft); }
-h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balance; }
 .weather { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .day-note { margin-top: 6px; color: var(--soft); max-width: 60ch; white-space: pre-line; }
 .weather:empty, .day-note:empty { display: none; }
 .empty { margin: 24px 0; color: var(--soft); }
 
 /* 하루 경로 지도 */
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; padding: 4px; background: var(--line); border-radius: 12px; }
-.modes button { min-height: 40px; padding: 0 8px; background: none; border: 0; border-radius: 9px; font-weight: 600; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; padding: 4px; background: var(--line); border-radius: 14px; }
+.modes button { min-height: 40px; padding: 0 8px; background: none; border: 0; border-radius: 10px; font-weight: 600; }
 .modes button[aria-pressed=true] { background: var(--card); font-weight: 700; }
 /* 낮은 화면에서도 지도 바깥을 잡고 화면을 내릴 수 있게 높이를 줄인다. */
 .map { position: relative; height: clamp(240px, 65vh, 420px); overflow: hidden; background: var(--line); border-radius: 14px; }
@@ -219,7 +220,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 #map-pins { position: absolute; inset: 0 0 -24px; }
 .map.events #map-tools { display: flex; gap: 4px; position: absolute; z-index: 1; top: 8px; right: 8px; }
 .map.events #map-open { display: block; position: absolute; z-index: 1; top: 8px; left: 8px; width: 132px; height: 38px; }
-#map-tools #map-fit { padding: 0 10px; font-size: .9375rem; font-weight: 700; }
+#map-tools #map-fit { padding: 0 10px; font-size: .875rem; font-weight: 700; }
 #map-pins svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 #map-pins polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 #map-pins .casing { stroke: #fff; stroke-width: 6; }
@@ -233,9 +234,9 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   background: #0b4a94;
   color: #fff;
   border: 2px solid #fff;
-  border-radius: 15px;
-  font-size: .9375rem;
-  font-weight: 800;
+  border-radius: 999px;
+  font-size: .875rem;
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -250,13 +251,13 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   background: #fff;
   color: #15222c;
   border-radius: 6px;
-  font-size: .8125rem;
+  font-size: .875rem;
   font-weight: 600;
   line-height: 1.45;
   pointer-events: none;
 }
 .pin-label p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pin-label b { color: #0b4a94; font-weight: 800; }
+.pin-label b { color: #0b4a94; font-weight: 700; }
 .route a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; text-underline-offset: 3px; }
 .hint:empty { display: none; }
 .zoom-field { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-weight: 600; }
@@ -288,7 +289,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .stop:last-child::before { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .stop:last-child { padding-bottom: 8px; }
 .stop time { padding-top: 10px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.no-time { padding-top: 13px; font-size: .8125rem; line-height: 1.3; color: var(--soft); }
+.no-time { padding-top: 12px; font-size: .875rem; line-height: 1.3; color: var(--soft); }
 .marker {
   position: relative;
   z-index: 1;
@@ -309,7 +310,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   border: 5px solid var(--kind);
   box-shadow: 0 0 0 2px var(--paper);
 }
-.marker.numbered { color: var(--card); font-size: .875rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.marker.numbered { color: var(--card); font-size: .875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .marker.numbered::before { position: absolute; z-index: -1; background: var(--kind); }
 .marker[aria-pressed=true] { color: transparent; }
 .marker[aria-pressed=true]::before { background: var(--kind); }
@@ -325,8 +326,8 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 }
 .stop-body { padding: 8px 0 0 10px; }
 .kind { font-size: .875rem; font-weight: 700; line-height: 1.4; color: var(--kind); }
-.next { margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: var(--amber); color: #241a00; }
-.stop h3 { font-size: 1.0625rem; line-height: 1.4; font-weight: 700; }
+.next { margin-left: 8px; padding: 1px 8px; border-radius: 6px; background: var(--amber); color: #241a00; }
+.stop h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
 /* 지도, 수정 같은 링크는 제목 오른쪽에 둔다. 자리가 모자라면 다음 줄로 넘어간다.
    누르는 자리(40px)는 그대로 두고 위아래로 겹쳐서 줄 높이는 제목만큼만 쓴다. */
 .stop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
@@ -343,7 +344,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
   background: none;
   border: 0;
   color: var(--link);
-  font-size: .9375rem;
+  font-size: .875rem;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -352,14 +353,14 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 
 .panel { scroll-margin-top: 100px; padding: 14px 18px; background: var(--card); border-radius: 14px; }
 .panel:focus { outline: none; }
+.panel h2 { font-size: 1.125rem; font-weight: 600; }
 .panel summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; }
 .panel summary::-webkit-details-marker { display: none; }
-.fold, .pill { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
+.fold { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
 .fold::after { content: "펼치기"; }
 [open] > summary .fold::after { content: "접기"; }
 
-.tax-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-align: left; }
-.pill { font-size: 1rem; }
+.tax-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding-block: 8px; border: 0; color: var(--link); font-size: 1rem; font-weight: 600; text-align: left; }
 
 #image-dialog { width: min(860px, calc(100vw - 24px)); padding: 20px 12px; }
 #image-dialog h2:focus { outline: none; }
@@ -369,32 +370,32 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 800; text-wrap: balanc
 .image-frame .big { width: max(200%, 800px); cursor: zoom-out; }
 
 .money-input { position: relative; display: block; }
-.money-input input:not([type=checkbox]) { padding-right: 40px; text-align: right; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.money-input input:not([type=checkbox]) { padding-right: 40px; text-align: right; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .money-input span { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); color: var(--soft); font-weight: 600; }
 .money-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .money-quick button { padding: 0 8px; }
-.money-result { padding: 14px 16px; background: var(--paper); border-radius: 10px; text-align: right; font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.money-result { padding: 14px 16px; background: var(--paper); border-radius: 10px; text-align: right; font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #money-reset { justify-self: start; }
 
 .guide { width: min(640px, calc(100vw - 24px)); overscroll-behavior: contain; }
 .guide h2:focus { outline: none; }
-.guide h3 { margin-top: 22px; font-size: 1.125rem; font-weight: 800; }
+.guide h3 { margin-top: 22px; font-size: 1.125rem; font-weight: 700; }
 .guide h2 + p { margin-top: 6px; }
 .guide li { margin: 8px 0 0 20px; list-style: disc; }
 .guide .key { margin-top: 12px; padding: 12px 14px; background: var(--amber); color: #241a00; border-radius: 10px; }
 .guide .order { margin-top: 6px; font-weight: 700; color: var(--link); }
-.guide .names { display: block; color: var(--soft); font-size: .9375rem; }
+.guide .names { display: block; color: var(--soft); font-size: .875rem; }
 .guide .hint { margin-top: 22px; }
 .guide .dialog-actions { margin-top: 12px; }
 
 .idea-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; border-bottom: 2px solid var(--line); }
-.idea-day h3 { font-size: 1.0625rem; font-weight: 800; }
+.idea-day h3 { font-size: 1.125rem; font-weight: 700; }
 .ideas li { padding: 12px 0 2px; border-bottom: 1px solid var(--line); }
 .ideas li:last-child { border-bottom: 0; }
-.ideas h4 { margin: 0; font-size: 1.0625rem; line-height: 1.4; font-weight: 700; }
+.ideas h4 { margin: 0; font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
 
 .todos li { display: flex; align-items: start; gap: 8px; border-bottom: 1px solid var(--line); }
-.todos li label { flex: 1; display: flex; gap: 10px; padding: 11px 0; cursor: pointer; }
+.todos li label { flex: 1; display: flex; gap: 10px; padding: 12px 0; cursor: pointer; }
 .todos input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--link); }
 .remove {
   flex: none;
@@ -449,7 +450,7 @@ dialog {
 }
 dialog::backdrop { background: rgb(10 18 24 / .6); }
 dialog form { display: grid; gap: 14px; }
-dialog label { display: grid; align-content: start; gap: 4px; font-size: .9375rem; font-weight: 600; }
+dialog label { display: grid; align-content: start; gap: 4px; font-size: .875rem; font-weight: 600; }
 dialog label > * { font-size: 1rem; font-weight: 400; }
 dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; font-weight: 400; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--link); }
@@ -478,7 +479,7 @@ dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px;
 .place-pin circle { fill: #fff; }
 .place-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
 .place-zoom button, .map-tools button { min-width: 44px; height: 44px; padding: 0; background: #fff; color: #15222c; border: 1px solid #cdd6dc; border-radius: 10px; font-size: 1.375rem; line-height: 1; }
-.hint { color: var(--soft); font-size: .9375rem; }
+.hint { color: var(--soft); font-size: .875rem; }
 .dialog-actions { position: sticky; z-index: 1; bottom: -20px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -20px -20px; padding: 12px 20px 20px; background: var(--card); }
 
 footer {
@@ -488,7 +489,7 @@ footer {
   display: grid;
   gap: 12px;
   color: var(--soft);
-  font-size: .9375rem;
+  font-size: .875rem;
 }
 footer a { color: inherit; }
 .foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }

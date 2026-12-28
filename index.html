@@ -22,12 +22,14 @@
         <p id="trip-dates"></p>
         <p id="sync-status" class="sync-status" role="status"></p>
       </div>
-      <p id="dday" class="dday"></p>
+      <div class="sign-side">
+        <p id="dday" class="dday"></p>
+        <a href="#todos" id="todo-jump"></a>
+      </div>
       <div class="sign-actions">
         <a href="#trips" id="to-list">여행 목록</a>
         <button type="button" id="share">일정 공유</button>
         <button type="button" id="edit-trip">여행 정보 수정</button>
-        <a href="#todos" id="todo-jump"></a>
       </div>
     </div>
   </header>
@@ -93,7 +95,6 @@
     </section>
 
     <div class="extras">
-      <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span class="pill">보기</span></button>
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
         <details id="todo-box" open>
           <summary><h2 id="todo-title">출발 전 할 일</h2><span class="fold"></span></summary>
@@ -111,6 +112,7 @@
           <div id="idea-list"></div>
         </details>
       </section>
+      <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span aria-hidden="true">→</span></button>
     </div>
   </main>
 
