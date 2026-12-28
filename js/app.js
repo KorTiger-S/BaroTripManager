@@ -139,7 +139,7 @@ function renderHeader() {
   $('trip-dates').textContent =
     `${trip.start.slice(0, 4)}년 ${short(trip.start)}(${weekday(trip.start)}) ~ ${short(last)}(${weekday(last)})`;
   $('dday').textContent = until > 0 ? `D-${until}` : -until < trip.days.length ? `${1 - until}일차` : '다녀옴';
-  $('todo-jump').textContent = left ? `할 일 ${left}개 남음` : '할 일 모두 완료';
+  $('todo-jump').textContent = left ? `할 일 ${left}개 남음` : trip.todos.length ? '할 일 모두 완료' : '할 일 추가';
 }
 
 const SHIELD = 'M9 3C18 1 30 1 39 3C44 4 46 9 44 14C41 25 36 32 29 39C26 42 22 42 19 39C12 32 7 25 4 14C2 9 4 4 9 3Z';
@@ -176,10 +176,14 @@ function renderDay() {
   const date = dateOf(selected);
   const now = nowIn(ZONE);
   const next = date === now.date ? nextItem(day.items, now.time) : null;
-  $('day-date').textContent = `${selected + 1}일차, ${full(date)}`;
-  $('day-title').textContent = day.title || '제목 없는 날';
+  // 제목을 붙이지 않은 날은 날짜를 제목으로 쓴다.
+  $('day-date').textContent = day.title ? `${selected + 1}일차, ${full(date)}` : `${selected + 1}일차`;
+  $('day-title').textContent = day.title || full(date);
   $('day-note').textContent = day.note;
   $('empty').hidden = day.items.length > 0;
+  // 빈 날에는 안내 상자의 단추 하나만 둔다. 여행 전체가 비었으면 일행 초대도 함께 권한다.
+  $('add-item').hidden = !day.items.length;
+  $('empty-invite').hidden = trip.days.some((d) => d.items.length);
   $('timeline').hidden = day.items.length === 0;
   const stops = eventStops(day.items, locate);
   const numbers = new Map(stops.map((s) => [s.item.id, s.n]));
@@ -411,7 +415,10 @@ for (const box of document.querySelectorAll('details[id]')) {
     } catch { /* 기억하지 못할 뿐 접히기는 한다 */ }
   };
 }
-$('todo-jump').onclick = () => { $('todo-box').open = true; };
+$('todo-jump').onclick = () => {
+  $('todo-box').open = true;
+  if (!trip.todos.length) setTimeout(() => $('todo-text').focus({ preventScroll: true }), 300);
+};
 
 /* ---------- 대화상자 ---------- */
 
@@ -610,6 +617,8 @@ $('zoom').replaceChildren(...Object.entries(ZOOMS).map(([k, v]) => new Option(v,
 $('zoom').onchange = ({ target }) => change((t) => { t.days[selected].zoom = Number(target.value); });
 
 $('add-item').onclick = () => openItem();
+$('empty-add').onclick = () => openItem();
+$('empty-invite').onclick = () => $('share').click();
 
 $('edit-day').onclick = () => {
   const i = selected;

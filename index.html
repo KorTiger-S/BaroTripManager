@@ -91,7 +91,14 @@
 
     <section class="plan" aria-label="일정">
       <ol id="timeline" class="timeline"></ol>
-      <p id="empty" class="empty">아직 일정이 없습니다. 첫 일정을 추가해 보세요.</p>
+      <div id="empty" class="empty">
+        <h3>이날은 아직 일정이 없습니다</h3>
+        <p>시간과 장소를 넣으면 지도에 순서대로 표시됩니다.</p>
+        <div class="empty-actions">
+          <button type="button" id="empty-add" class="primary">첫 일정 추가</button>
+          <button type="button" id="empty-invite" class="text-button room-only" hidden>초대 링크 복사</button>
+        </div>
+      </div>
     </section>
 
     <div class="extras">

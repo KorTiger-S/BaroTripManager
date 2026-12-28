@@ -201,7 +201,12 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .weather { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .day-note { margin-top: 6px; color: var(--soft); max-width: 60ch; white-space: pre-line; }
 .weather:empty, .day-note:empty { display: none; }
-.empty { margin: 24px 0; color: var(--soft); }
+/* 빈 날: 무엇이 들어갈지와 채우는 단추 하나 */
+.empty { margin: 8px 0 0; padding: 20px; background: var(--card); border-radius: 14px; }
+.empty h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
+.empty p { margin-top: 4px; color: var(--soft); }
+.empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 16px; }
+.text-button { min-height: 44px; padding: 0; background: none; border: 0; color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 하루 경로 지도 */
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; padding: 4px; background: var(--line); border-radius: 14px; }
