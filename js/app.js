@@ -841,13 +841,24 @@ const span = (start, days) => {
   return `${start.slice(0, 4)}년 ${short(start)}(${weekday(start)}) ~ ${short(last)}(${weekday(last)}), ${days}일`;
 };
 
-function tripCard({ title, start, days, current, tag, onOpen, onDrop }) {
-  return h('li', { className: current ? 'trip-card current' : 'trip-card' },
+// 가장 가까운 여행은 일정 화면의 머리말과 같은 파란 표지판으로 보인다.
+function nextTripCard({ title, start, days, current, onOpen }) {
+  return h('button', { type: 'button', className: 'sign-face next-trip', onclick: onOpen, 'aria-current': current ? 'page' : 'false' },
+    h('span', { className: 'next-main' },
+      h('span', { className: 'name' }, title),
+      h('span', { className: 'when' }, span(start, days)),
+      current ? h('span', { className: 'now' }, '지금 보는 중') : null),
+    h('span', { className: 'count' }, countdown(start, days, nowIn(ZONE).date)));
+}
+
+// 나머지는 한 상자 안의 줄로 보인다.
+function tripRow({ title, start, days, current, past, onOpen, onDrop }) {
+  return h('li', {},
     h('button', { type: 'button', className: 'open', onclick: onOpen, 'aria-current': current ? 'page' : 'false' },
       h('span', { className: 'name' }, title),
       h('span', { className: 'when' }, span(start, days)),
-      h('span', { className: 'tag' }, current ? '지금 보는 중' : tag)),
-    h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(ZONE).date)),
+      current ? h('span', { className: 'now' }, '지금 보는 중') : null),
+    past ? null : h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(ZONE).date)),
     onDrop && !current ? h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기') : null);
 }
 
@@ -861,10 +872,10 @@ function canSwitch() {
 function renderList() {
   const today = nowIn(ZONE).date;
   const { coming, past } = arrange(readList(), today);
-  const card = (t) => tripCard({
+  const shared = (t, extra = {}) => ({
     ...t,
+    ...extra,
     current: room?.id === t.id,
-    tag: '일행과 함께',
     onOpen() {
       if (room?.id !== t.id && !canSwitch()) return;
       location.hash = `#r=${t.id}`;
@@ -875,16 +886,26 @@ function renderList() {
       toast(`"${t.title}"을 목록에서 뺐습니다. 초대 링크로 다시 들어올 수 있습니다.`, () => { remember(t); renderList(); });
     },
   });
-  $('list-coming').replaceChildren(...coming.map(card));
-  $('list-past').replaceChildren(...past.map(card));
+  const [next, ...later] = coming;
+  const none = !coming.length && !past.length;
+  $('list-next').replaceChildren(...(next ? [nextTripCard(shared(next))] : []));
+  $('list-coming').replaceChildren(...later.map((t) => tripRow(shared(t))));
+  $('list-coming-title').hidden = !later.length;
+  $('list-past').replaceChildren(...past.map((t) => tripRow(shared(t, { past: true }))));
   $('list-past-title').hidden = !past.length;
+  // 공유 일정이 없을 때는 무엇을 하면 되는지와 단추 하나만 보인다.
+  $('list-empty').hidden = !none || !canSync;
+  $('new-trip').hidden = none || !canSync;
+  $('list-hint').hidden = none;
+  // 이 기기에서 고친 일정이 있거나, 아직 아무 여행도 없거나, 지금 보는 중일 때만 보인다.
   const local = saved ?? normalizeTrip(SEED);
-  $('list-local').replaceChildren(tripCard({
+  $('list-local-title').textContent = saved ? '이 기기에만 있는 일정' : '예시로 둘러보기';
+  $('list-local-title').hidden = $('list-local').hidden = !(saved || none || !room);
+  $('list-local').replaceChildren(tripRow({
     title: local.title,
     start: local.start,
     days: local.days.length,
     current: !room,
-    tag: saved ? '이 기기에만 저장' : '예시 일정',
     onOpen() {
       if (!canSwitch()) return;
       if (room) {
@@ -896,8 +917,9 @@ function renderList() {
       scrollTo(0, 0);
     },
   }));
-  $('new-trip').hidden = !canSync;
 }
+
+$('list-empty-new').onclick = () => $('new-trip').onclick();
 
 $('new-trip').onclick = () => {
   openDialog('new-trip-dialog', { title: '', start: addDays(nowIn(ZONE).date, 30), count: 3 }, {

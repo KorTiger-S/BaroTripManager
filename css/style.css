@@ -101,19 +101,31 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .trip-list h1:focus { outline: none; }
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .list-head h1 { font-size: 1.75rem; font-weight: 700; }
-.list-sub { margin-top: 28px; font-size: 1.125rem; font-weight: 600; color: var(--soft); }
-.trip-cards { display: grid; gap: 10px; margin-top: 12px; }
-.trip-cards:empty { display: none; }
-.trip-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 0; background: var(--card); border-radius: 14px; }
-.trip-card.current { box-shadow: inset 0 0 0 2px var(--sign); }
-.trip-card .open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0 12px 18px; background: none; border: 0; text-align: left; }
-.trip-card .open:focus-visible { outline-offset: -3px; border-radius: 14px; }
-.trip-card .name { font-size: 1.125rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.trip-card .when { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
-.trip-card .tag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 6px; background: var(--paper); color: var(--soft); font-size: .875rem; font-weight: 700; }
-.trip-card.current .tag { background: var(--sign); color: #fff; }
-.trip-card .count { flex: none; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.trip-card .drop { flex: none; min-height: 40px; padding: 0 8px; background: none; border: 0; color: var(--soft); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+.list-sub { margin-top: 24px; font-size: 1.125rem; font-weight: 600; color: var(--soft); }
+/* 가장 가까운 여행: 일정 화면 머리말과 같은 표지판 */
+#list-next { margin-top: 16px; }
+#list-next:empty { display: none; }
+.next-trip { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; padding: 20px; }
+.next-trip:focus-visible { outline-offset: 3px; }
+.next-main { display: grid; gap: 4px; min-width: 0; }
+.next-trip .name { font-size: 1.375rem; line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
+.next-trip .when { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.next-trip .now { font-size: .875rem; font-weight: 600; }
+.next-trip .count { align-self: center; font-size: 1.75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 나머지 여행: 한 상자 안의 줄 */
+#list-empty { margin-top: 16px; }
+.trip-rows { margin-top: 8px; background: var(--card); border-radius: 14px; }
+.trip-rows:empty { display: none; }
+.trip-rows li { display: flex; align-items: center; gap: 12px; padding-right: 8px; }
+.trip-rows li + li { border-top: 1px solid var(--line); }
+.trip-rows .open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0 12px 16px; background: none; border: 0; text-align: left; }
+.trip-rows .open:focus-visible { outline-offset: -3px; border-radius: 10px; }
+.trip-rows .name { font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.trip-rows .when { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.trip-rows .now { color: var(--link); font-size: .875rem; font-weight: 600; }
+.trip-rows.past .name { color: var(--soft); font-weight: 600; }
+.trip-rows .count { flex: none; color: var(--soft); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trip-rows .drop { flex: none; min-height: 44px; padding: 0 8px; background: none; border: 0; color: var(--soft); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .trip-list > .hint { margin-top: 24px; }
 
 /* 날짜 탭: 국도 번호 표지 */

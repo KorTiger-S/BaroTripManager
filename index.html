@@ -41,12 +41,21 @@
       <h1 id="list-title" tabindex="-1">내 여행</h1>
       <button type="button" id="new-trip" class="primary">새 여행 만들기</button>
     </div>
-    <ul id="list-coming" class="trip-cards"></ul>
+    <div id="list-next"></div>
+    <div id="list-empty" class="empty" hidden>
+      <h3>아직 함께 쓰는 여행이 없습니다</h3>
+      <p>새 여행을 만들거나, 일행에게 받은 초대 링크를 열면 여기에 생깁니다.</p>
+      <div class="empty-actions">
+        <button type="button" id="list-empty-new" class="primary">새 여행 만들기</button>
+      </div>
+    </div>
+    <h2 id="list-coming-title" class="list-sub" hidden>다가오는 여행</h2>
+    <ul id="list-coming" class="trip-rows"></ul>
     <h2 id="list-past-title" class="list-sub" hidden>다녀온 여행</h2>
-    <ul id="list-past" class="trip-cards"></ul>
-    <h2 class="list-sub">이 기기에만 있는 일정</h2>
-    <ul id="list-local" class="trip-cards"></ul>
-    <p class="hint">이 기기에서 열어 본 공유 일정이 여기에 모입니다. 다른 기기에서는 초대 링크를 한 번 열면 목록에 생깁니다.</p>
+    <ul id="list-past" class="trip-rows past"></ul>
+    <h2 id="list-local-title" class="list-sub"></h2>
+    <ul id="list-local" class="trip-rows"></ul>
+    <p id="list-hint" class="hint">다른 기기에서는 초대 링크를 한 번 열면 여기에 생깁니다.</p>
   </section>
 
   <div class="topbar">
