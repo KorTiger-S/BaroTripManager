@@ -12,7 +12,8 @@ import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
 import { cachedRate, formatNumber, loadRate, myRate, parseAmount, setMyRate, toWon } from './money.js';
 import { describeChange } from './tree.js';
-import { ROOM_ID, cachedRoom, canSync, openRoom } from './sync.js';
+import { ROOM_ID, cachedRoom, canSync, createRoom, openRoom } from './sync.js';
+import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
 
 const STORE = 'baro-trip:v1';
 const RESUME = 'baro-trip:day';
@@ -114,8 +115,11 @@ function toast(message, undo = null) {
 
 /* ---------- 화면 ---------- */
 
+const LIST = '#trips';
+const listing = () => document.body.classList.contains('listing');
+
 function render() {
-  if (document.body.classList.contains('waiting')) return;
+  if (listing() || document.body.classList.contains('waiting')) return;
   const focusKey = document.activeElement?.dataset?.key;
   selected = Math.min(selected, trip.days.length - 1);
   renderHeader();
@@ -716,19 +720,22 @@ function showStatus(status, unsent) {
 function joinRoom(id) {
   if (room?.id === id) return;
   room?.leave();
-  const mine = cachedRoom()?.id === id ? null : saved;
+  // 처음 받은 초대 링크일 때만 이 기기에서 따로 고친 일정을 옮길지 묻는다.
+  const mine = cachedRoom()?.id === id || known(id) ? null : saved;
   let first = true;
   document.body.classList.add('in-room');
   room = openRoom(id, {
     onStatus(status, unsent) {
       showStatus(status, unsent);
       if (status !== 'gone') return;
+      dropTrip(id);
       leaveRoom();
       toast('공유 일정을 찾을 수 없습니다. 초대 링크를 다시 확인해 주세요.');
     },
     onTrip(next) {
       const spotChanged = first || JSON.stringify(next.spot) !== JSON.stringify(trip.spot);
       trip = next;
+      remember(summary(id, next));
       if (first) selected = initialDay();
       document.body.classList.remove('waiting');
       render();
@@ -740,7 +747,7 @@ function joinRoom(id) {
     },
     onReject: () => toast('저장할 수 없는 내용이라 되돌렸습니다.'),
   });
-  if (location.hash !== `#r=${id}`) history.replaceState(null, '', `${location.pathname}#r=${id}`);
+  if (location.hash !== `#r=${id}` && location.hash !== LIST) history.replaceState(null, '', `${location.pathname}#r=${id}`);
 }
 
 function leaveRoom() {
@@ -749,7 +756,7 @@ function leaveRoom() {
   selected = initialDay();
   document.body.classList.remove('in-room', 'waiting');
   $('sync-status').textContent = '';
-  history.replaceState(null, '', location.pathname);
+  if (location.hash !== LIST) history.replaceState(null, '', location.pathname);
   render();
   refreshForecast();
 }
@@ -766,9 +773,13 @@ $('leave').onclick = () => {
     toast('아직 저장하지 못한 내용이 있습니다. 인터넷에 연결된 뒤 다시 눌러 주세요.');
     return;
   }
+  const { id } = room;
   room.leave();
+  dropTrip(id);
   leaveRoom();
-  toast('공유 일정에서 나왔습니다. 초대 링크로 다시 들어올 수 있습니다.');
+  history.replaceState(null, '', LIST);
+  openLink();
+  toast('공유 일정에서 나와 목록에서 뺐습니다. 초대 링크로 다시 들어올 수 있습니다.');
 };
 
 const when = new Intl.DateTimeFormat('ko-KR', {
@@ -800,10 +811,121 @@ $('history').onclick = async () => {
   }
 };
 
+/* ---------- 여행 목록 ---------- */
+
+function showList(on) {
+  if (on === listing()) return;
+  document.body.classList.toggle('listing', on);
+  $('trip-list').hidden = !on;
+  if (on) {
+    document.title = '내 여행 - 바로트립';
+    renderList();
+    scrollTo(0, 0);
+    $('list-title').focus({ preventScroll: true });
+  } else {
+    render();
+  }
+}
+
+const span = (start, days) => {
+  const last = addDays(start, days - 1);
+  return `${start.slice(0, 4)}년 ${short(start)}(${weekday(start)}) ~ ${short(last)}(${weekday(last)}), ${days}일`;
+};
+
+function tripCard({ title, start, days, current, tag, onOpen, onDrop }) {
+  return h('li', { className: current ? 'trip-card current' : 'trip-card' },
+    h('button', { type: 'button', className: 'open', onclick: onOpen, 'aria-current': current ? 'page' : 'false' },
+      h('span', { className: 'name' }, title),
+      h('span', { className: 'when' }, span(start, days)),
+      h('span', { className: 'tag' }, current ? '지금 보는 중' : tag)),
+    h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(ZONE).date)),
+    onDrop && !current ? h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기') : null);
+}
+
+// 다른 일정으로 옮기기 전에, 지금 공유 일정에 아직 보내지 못한 수정이 있으면 막는다.
+function canSwitch() {
+  if (!room?.unsent()) return true;
+  toast('아직 저장하지 못한 내용이 있습니다. 인터넷에 연결된 뒤 다시 골라 주세요.');
+  return false;
+}
+
+function renderList() {
+  const today = nowIn(ZONE).date;
+  const { coming, past } = arrange(readList(), today);
+  const card = (t) => tripCard({
+    ...t,
+    current: room?.id === t.id,
+    tag: '일행과 함께',
+    onOpen() {
+      if (room?.id !== t.id && !canSwitch()) return;
+      location.replace(`#r=${t.id}`);
+    },
+    onDrop() {
+      dropTrip(t.id);
+      renderList();
+      toast(`"${t.title}"을 목록에서 뺐습니다. 초대 링크로 다시 들어올 수 있습니다.`, () => { remember(t); renderList(); });
+    },
+  });
+  $('list-coming').replaceChildren(...coming.map(card));
+  $('list-past').replaceChildren(...past.map(card));
+  $('list-past-title').hidden = !past.length;
+  const local = saved ?? normalizeTrip(SEED);
+  $('list-local').replaceChildren(tripCard({
+    title: local.title,
+    start: local.start,
+    days: local.days.length,
+    current: !room,
+    tag: saved ? '이 기기에만 저장' : '예시 일정',
+    onOpen() {
+      if (!canSwitch()) return;
+      if (room) {
+        room.leave();
+        leaveRoom();
+      }
+      history.replaceState(null, '', location.pathname);
+      showList(false);
+      scrollTo(0, 0);
+    },
+  }));
+  $('new-trip').hidden = !canSync;
+}
+
+$('new-trip').onclick = () => {
+  openDialog('new-trip-dialog', { title: '', start: addDays(nowIn(ZONE).date, 30), count: 3 }, {
+    async onSave({ title, start, count }) {
+      let fresh;
+      try {
+        fresh = normalizeTrip({ title, start, days: resizeDays([], Number(count)), todos: [] });
+      } catch {
+        toast('날짜를 확인해 주세요.');
+        return;
+      }
+      if (!canSwitch()) return;
+      const id = newRoomId();
+      toast('새 여행을 만드는 중입니다.');
+      try {
+        await createRoom(id, fresh);
+      } catch {
+        toast('새 여행을 만들지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 주세요.');
+        return;
+      }
+      remember(summary(id, fresh));
+      location.replace(`#r=${id}`);
+      toast('새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
+    },
+  });
+};
+
 function openLink() {
+  if (location.hash === LIST) {
+    showList(true);
+    return;
+  }
+  // 새 일정을 여는 중이면 불러올 때까지 예전 일정을 보이지 않는다.
   const id = /^#r=(.+)$/.exec(location.hash)?.[1];
   if (canSync && id && ROOM_ID.test(id)) joinRoom(id);
-  else receiveShared();
+  showList(false);
+  if (!(canSync && id && ROOM_ID.test(id))) receiveShared();
 }
 
 /* ---------- 시작 ---------- */

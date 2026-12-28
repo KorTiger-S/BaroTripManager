@@ -24,6 +24,7 @@
       </div>
       <p id="dday" class="dday"></p>
       <div class="sign-actions">
+        <a href="#trips" id="to-list">여행 목록</a>
         <button type="button" id="share">일정 공유</button>
         <button type="button" id="edit-trip">여행 정보 수정</button>
         <a href="#todos" id="todo-jump"></a>
@@ -31,7 +32,20 @@
     </div>
   </header>
 
-  <p id="waiting" class="waiting-text">공유 일정을 불러오는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.</p>
+  <p id="waiting" class="waiting-text">공유 일정을 불러오는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요. <a href="#trips">여행 목록 보기</a></p>
+
+  <section id="trip-list" class="trip-list" aria-labelledby="list-title" hidden>
+    <div class="list-head">
+      <h1 id="list-title" tabindex="-1">내 여행</h1>
+      <button type="button" id="new-trip" class="primary">새 여행 만들기</button>
+    </div>
+    <ul id="list-coming" class="trip-cards"></ul>
+    <h2 id="list-past-title" class="list-sub" hidden>다녀온 여행</h2>
+    <ul id="list-past" class="trip-cards"></ul>
+    <h2 class="list-sub">이 기기에만 있는 일정</h2>
+    <ul id="list-local" class="trip-cards"></ul>
+    <p class="hint">이 기기에서 열어 본 공유 일정이 여기에 모입니다. 다른 기기에서는 초대 링크를 한 번 열면 목록에 생깁니다.</p>
+  </section>
 
   <div class="topbar">
     <nav id="days" class="days" aria-label="날짜 선택"></nav>
@@ -182,6 +196,22 @@
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="new-trip-dialog" aria-labelledby="new-trip-heading">
+    <form method="dialog">
+      <h2 id="new-trip-heading">새 여행 만들기</h2>
+      <label>여행 이름<input name="title" maxlength="80" required autocomplete="off" placeholder="예: 다낭 3박 4일"></label>
+      <div class="row">
+        <label>시작 날짜<input type="date" name="start" required></label>
+        <label>여행 일수<input type="number" name="count" min="1" max="60" required></label>
+      </div>
+      <p class="hint">일행과 함께 고치는 공유 일정으로 만들어집니다. 만든 뒤 '일정 공유'로 초대 링크를 보내세요. 링크를 아는 사람은 누구나 보고 고칠 수 있습니다.</p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">만들기</button>
       </div>
     </form>
   </dialog>

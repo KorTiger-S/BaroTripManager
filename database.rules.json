@@ -3,7 +3,7 @@
     "trips": {
       "$id": {
         ".read": "$id.length >= 22",
-        ".write": "$id.length >= 22 && data.child('trip/start').exists() && newData.child('trip/start').exists() && newData.child('trip/days').exists()",
+        ".write": "$id.length >= 22 && newData.child('trip/start').exists() && newData.child('trip/days').exists() && (data.child('trip/start').exists() || (!data.exists() && !newData.child('log').exists() && !newData.child('images').exists()))",
         "trip": {
           "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
           "start": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },

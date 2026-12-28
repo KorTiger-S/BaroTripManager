@@ -30,6 +30,15 @@ function forget() {
   Object.keys(localStorage).filter((k) => k === CACHE || k.startsWith(IMAGE)).forEach((k) => localStorage.removeItem(k));
 }
 
+// 새 공유 일정을 서버에 만든다. 실패하면 오류를 던진다.
+export async function createRoom(id, trip) {
+  if (!canSync || !ROOM_ID.test(id)) throw new Error('공유 일정을 만들 수 없습니다');
+  const res = await fetch(endpoint(id, '', { print: 'silent' }), {
+    method: 'PUT', body: JSON.stringify({ trip: toTree(trip) }), signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`공유 일정을 만들지 못했습니다 (${res.status})`);
+}
+
 // 시간순으로 정렬되는 기록 번호
 const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUID().slice(0, 8);
 
