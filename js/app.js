@@ -842,13 +842,17 @@ const span = (start, days) => {
 };
 
 // 가장 가까운 여행은 일정 화면의 머리말과 같은 파란 표지판으로 보인다.
-function nextTripCard({ title, start, days, current, onOpen }) {
-  return h('button', { type: 'button', className: 'sign-face next-trip', onclick: onOpen, 'aria-current': current ? 'page' : 'false' },
-    h('span', { className: 'next-main' },
-      h('span', { className: 'name' }, title),
-      h('span', { className: 'when' }, span(start, days)),
-      current ? h('span', { className: 'now' }, '지금 보는 중') : null),
-    h('span', { className: 'count' }, countdown(start, days, nowIn(ZONE).date)));
+function nextTripCard({ title, start, days, current, onOpen, onDrop }) {
+  return h('div', { className: 'sign-face next-trip' },
+    h('button', { type: 'button', className: 'open', onclick: onOpen, 'aria-current': current ? 'page' : 'false' },
+      h('span', { className: 'next-main' },
+        h('span', { className: 'name' }, title),
+        h('span', { className: 'when' }, span(start, days)),
+        current ? h('span', { className: 'now' }, '지금 보는 중') : null)),
+    // D-day 아래에 '빼기'를 두어 날짜가 한 줄에 들어가게 한다.
+    h('div', { className: 'next-side' },
+      h('span', { className: 'count', onclick: onOpen }, countdown(start, days, nowIn(ZONE).date)),
+      h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기')));
 }
 
 // 나머지는 한 상자 안의 줄로 보인다.
@@ -859,7 +863,7 @@ function tripRow({ title, start, days, current, past, onOpen, onDrop }) {
       h('span', { className: 'when' }, span(start, days)),
       current ? h('span', { className: 'now' }, '지금 보는 중') : null),
     past ? null : h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(ZONE).date)),
-    onDrop && !current ? h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기') : null);
+    onDrop ? h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기') : null);
 }
 
 // 다른 일정으로 옮기기 전에, 지금 공유 일정에 아직 보내지 못한 수정이 있으면 막는다.
@@ -881,6 +885,12 @@ function renderList() {
       location.hash = `#r=${t.id}`;
     },
     onDrop() {
+      // 지금 보는 일정이면 '공유 일정에서 나가기'와 같다. 보내지 못한 수정이 있으면 막는다.
+      if (room?.id === t.id) {
+        if (!canSwitch()) return;
+        room.leave();
+        leaveRoom();
+      }
       dropTrip(t.id);
       renderList();
       toast(`"${t.title}"을 목록에서 뺐습니다. 초대 링크로 다시 들어올 수 있습니다.`, () => { remember(t); renderList(); });

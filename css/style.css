@@ -105,13 +105,18 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 /* 가장 가까운 여행: 일정 화면 머리말과 같은 표지판 */
 #list-next { margin-top: 16px; }
 #list-next:empty { display: none; }
-.next-trip { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; padding: 20px; }
-.next-trip:focus-visible { outline-offset: 3px; }
+.next-trip { display: flex; align-items: stretch; gap: 8px; padding: 8px 16px 8px 8px; }
+.next-trip .open { flex: 1; min-width: 0; display: flex; align-items: center; padding: 12px; background: none; border: 0; color: inherit; text-align: left; }
+.next-trip .open:focus-visible, .next-trip .drop:focus-visible { outline-offset: -3px; border-radius: 10px; }
+.next-trip .next-main { flex: 1; }
+.next-side { flex: none; display: grid; justify-items: end; align-content: center; padding-top: 12px; }
+.next-trip .count { cursor: pointer; }
+.next-trip .drop { min-height: 36px; padding: 0; background: none; border: 0; color: #fff; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .next-main { display: grid; gap: 4px; min-width: 0; }
 .next-trip .name { font-size: 1.375rem; line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
 .next-trip .when { font-size: .875rem; font-variant-numeric: tabular-nums; }
 .next-trip .now { font-size: .875rem; font-weight: 600; }
-.next-trip .count { align-self: center; font-size: 1.75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.next-trip .count { flex: none; font-size: 1.75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 나머지 여행: 한 상자 안의 줄 */
 #list-empty { margin-top: 16px; }
 .trip-rows { margin-top: 8px; background: var(--card); border-radius: 14px; }
