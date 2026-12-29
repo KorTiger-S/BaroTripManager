@@ -16,7 +16,7 @@ import {
 } from './country.js';
 import { describeChange } from './tree.js';
 import {
-  ROOM_ID, cachedRoom, canSync, createRoom, getCover, getMembers, openRoom, putCover,
+  ROOM_ID, cachedRoom, canSync, createRoom, getCover, getMembers, openRoom, putCover, warmUp,
 } from './sync.js';
 import {
   account, AuthError, canLogin, clientId, cloudList, deleteAccount, dropCloud, inAppBrowser, putCloud,
@@ -1296,9 +1296,11 @@ function showStatus(status, unsent) {
   if (shut) document.title = '멤버 전용 여행 - 바로트립';
   $('sync-status').textContent = {
     loading: '',
+    connecting: unsent ? '저장하는 중' : '연결하는 중',
     live: unsent ? '저장하는 중' : '일행과 함께 고치는 중',
     offline: unsent ? `연결되면 ${unsent}건을 저장합니다` : '오프라인, 마지막으로 받은 일정입니다',
     gone: '',
+    failed: '',
     locked: '',
     denied: '',
   }[status];
@@ -1395,6 +1397,8 @@ $('unblock').onclick = async () => {
   toast(results.every(Boolean) ? '내보낸 사람이 초대 링크로 다시 들어올 수 있습니다.' : '일부를 처리하지 못했습니다. 다시 해 주세요.');
 };
 
+let creating = null; // 방금 만들어 서버에 올리는 중인 여행 { id, made }
+
 function joinRoom(id) {
   if (room?.id === id) return;
   room?.leave();
@@ -1403,7 +1407,10 @@ function joinRoom(id) {
   let first = true;
   document.body.classList.add('in-room');
   access = null;
+  const ready = creating?.id === id ? creating.made : null;
+  creating = null;
   room = openRoom(id, {
+    ready,
     onAccess(next) {
       access = next;
       setCardFaces(id, next.members);
@@ -1412,6 +1419,14 @@ function joinRoom(id) {
     },
     onStatus(status, unsent) {
       showStatus(status, unsent);
+      if (status === 'failed') {
+        dropTrip(id);
+        leaveRoom();
+        history.replaceState(null, '', LIST);
+        openLink();
+        toast('새 여행을 만들지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 주세요.');
+        return;
+      }
       if (status !== 'gone') return;
       dropTrip(id);
       leaveRoom();
@@ -1782,6 +1797,7 @@ document.addEventListener('click', (event) => {
 
 
 $('new-trip').onclick = () => {
+  if (account()) warmUp();
   const form = $('new-trip-dialog').querySelector('form');
   // 여행 이름에 도시나 나라 이름이 있으면 나라를 미리 고른다. 직접 고르면 그 뒤로는 따라가지 않는다.
   let picked = false;
@@ -1800,17 +1816,13 @@ $('new-trip').onclick = () => {
         return;
       }
       if (!canSwitch()) return;
+      // 서버에 올라가는 동안 바로 열어 둔다. 고친 내용은 다 올라간 뒤 보낸다.
       const id = newRoomId();
-      toast('새 여행을 만드는 중입니다.');
-      try {
-        await createRoom(id, fresh);
-      } catch {
-        toast('새 여행을 만들지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 주세요.');
-        return;
-      }
+      const made = createRoom(id, fresh);
+      creating = { id, made };
       remember(summary(id, fresh));
       location.hash = `#r=${id}`;
-      toast('새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
+      made.then(() => toast('새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.'), () => {});
     },
   });
 };

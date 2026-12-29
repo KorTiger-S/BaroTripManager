@@ -59,8 +59,13 @@ export async function createRoom(id, trip) {
   const me = account();
   const room = { trip: toTree(trip) };
   if (me) room.access = { owner: me.uid, members: { [me.uid]: memberOf(me, 'owner') } };
+  // 올리는 것과 같은 일정을 먼저 기기에 둬서, 서버를 기다리지 않고 바로 열 수 있다(openRoom의 ready).
+  try { localStorage.setItem(CACHE, JSON.stringify({ id, server: room.trip, queue: [] })); } catch { /* 연결되면 받는다 */ }
   if (!await send(id, '', 'PUT', room)) throw new Error('공유 일정을 만들지 못했습니다');
 }
+
+// 새 여행을 만들기 전에 로그인 토큰을 미리 새로 받아 둔다(끝나 가면).
+export function warmUp() { idToken().catch(() => {}); }
 
 // 시간순으로 정렬되는 기록 번호
 const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUID().slice(0, 8);
@@ -68,6 +73,7 @@ const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUI
 // onTrip(trip): 일정이 바뀔 때마다. onStatus(상태, 보내지 못한 수): loading, live, offline, gone,
 // locked(멤버 전용인데 로그인하지 않음), denied(로그인했지만 들어갈 수 없음: 주인이 내보냄)
 // onAccess({ owner, locked, members, blocked }): 멤버 목록이 바뀔 때마다
+// ready: 방금 만든 여행이면 서버에 다 올라갈 때까지 기다릴 약속. 실패하면 onStatus('failed')
 // 여행 표지 사진: 일정 옆 images/cover에 둔다(일정 기록에는 남기지 않는다).
 // 받기: 사진 data URL, 없으면 null. 인터넷이 안 되면 예외.
 export async function getCover(id) {
@@ -94,12 +100,13 @@ export async function putCover(id, url) {
   }
 }
 
-export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }) {
+export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {}, ready = null }) {
   const cache = cachedRoom();
   const mine = cache?.id === id ? cache : null;
   let server = mine?.server ?? null; // 서버에서 마지막으로 받은 트리
   let queue = mine?.queue ?? []; // 아직 확인되지 않은 내 수정. sent면 서버가 받은 것
-  let status = server ? 'offline' : 'loading';
+  // 기기에 둔 일정이 있으면 바로 보이고, 연결되는 동안은 'connecting'
+  let status = server ? 'connecting' : 'loading';
   let source = null;
   let accessSource = null;
   let access = null; // 멤버 목록. 받기 전에는 null
@@ -149,6 +156,17 @@ export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }
   let generation = 0;
   async function connect() {
     if (closed) return;
+    if (ready) {
+      try { await ready; } catch {
+        close();
+        forget();
+        onStatus('failed', 0);
+        return;
+      }
+      ready = null;
+      if (closed) return;
+      flush();
+    }
     const mine = ++generation;
     const url = await authed(id, '/trip');
     if (closed || mine !== generation) return;
@@ -237,7 +255,7 @@ export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }
   }
 
   async function flush() {
-    if (sending || closed) return;
+    if (sending || closed || ready) return;
     sending = true;
     for (let entry = unsent()[0]; entry && !closed; [entry] = unsent()) {
       const body = Object.fromEntries(Object.entries(entry.patch).map(([path, v]) => [`trip/${path}`, v]));
