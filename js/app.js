@@ -15,8 +15,10 @@ import {
   COUNTRIES, countryOf, coverOf, flagOf, guessCountry, guessPlace, needsMoney, shortAmount,
 } from './country.js';
 import { describeChange } from './tree.js';
-import { ROOM_ID, cachedRoom, canSync, createRoom, openRoom } from './sync.js';
-import { coverPhoto, setCoverPhoto, shrinkPhoto } from './covers.js';
+import {
+  ROOM_ID, cachedRoom, canSync, createRoom, getCover, openRoom, putCover,
+} from './sync.js';
+import { coverPhoto, coverSynced, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
 
@@ -1413,13 +1415,28 @@ function canSwitch() {
   return false;
 }
 
-// 표지 사진: 카드 메뉴에서 고른다. 이 기기에만 저장한다.
+// 표지 사진: 카드 메뉴에서 고른다. 공유 일정은 서버에 올려 일행도 보고, 이 기기에는 사본을 둔다.
 let coverFor = null;
 function pickCover(t) {
   coverFor = t;
   $('cover-file').value = '';
   $('cover-file').click();
 }
+
+// 표지를 바꾼다(url이 null이면 기본 그림). 공유 일정은 먼저 서버에 올린다. 성공하면 true
+async function changeCover(t, url) {
+  if (!t.local) {
+    if (!await putCover(t.id, url)) {
+      toast('표지 사진을 일행에게 보내지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.');
+      return false;
+    }
+    markCoverSynced(t.id);
+  }
+  if (!setCoverPhoto(t.id, url)) toast('이 기기에 사진을 저장할 공간이 모자랍니다. 일행에게는 보입니다.');
+  renderList();
+  return true;
+}
+
 $('cover-file').onchange = async () => {
   const t = coverFor;
   const file = $('cover-file').files[0];
@@ -1427,14 +1444,37 @@ $('cover-file').onchange = async () => {
   const url = await shrinkPhoto(file);
   if (!url) return toast('이 파일은 사진으로 읽지 못했습니다. JPG나 PNG 사진을 골라 주세요.');
   const before = coverPhoto(t.id);
-  if (!setCoverPhoto(t.id, url)) return toast('이 기기에 저장할 공간이 모자랍니다. 다른 여행의 표지 사진을 지우고 다시 해 주세요.');
-  renderList();
-  toast('표지 사진을 넣었습니다. 이 기기에서만 보입니다.', () => { setCoverPhoto(t.id, before); renderList(); });
+  toast('표지 사진을 넣는 중입니다.');
+  if (!await changeCover(t, url)) return;
+  toast(t.local ? '표지 사진을 넣었습니다.' : '표지 사진을 넣었습니다. 일행에게도 보입니다.', () => changeCover(t, before));
 };
-function clearCover(t, photo) {
-  setCoverPhoto(t.id, null);
-  renderList();
-  toast('기본 그림으로 바꿨습니다.', () => { setCoverPhoto(t.id, photo); renderList(); });
+async function clearCover(t, photo) {
+  if (await changeCover(t, null)) toast('기본 그림으로 바꿨습니다.', () => changeCover(t, photo));
+}
+
+// 공유 일정의 표지를 서버에서 받아 온다. 한 일정은 10분에 한 번만 묻는다.
+const coverChecked = new Map();
+async function refreshCovers(ids) {
+  const due = ids.filter((id) => Date.now() - (coverChecked.get(id) ?? 0) > 600000);
+  if (!due.length) return;
+  let changed = false;
+  await Promise.all(due.map(async (id) => {
+    coverChecked.set(id, Date.now());
+    let server;
+    try { server = await getCover(id); } catch { coverChecked.delete(id); return; }
+    const mine = coverPhoto(id);
+    if (server) {
+      if (server !== mine) { setCoverPhoto(id, server); changed = true; }
+      markCoverSynced(id);
+    } else if (mine && !coverSynced(id)) {
+      // 예전에 이 기기에만 넣어 둔 사진은 이번에 일행에게 보낸다.
+      if (await putCover(id, mine)) markCoverSynced(id);
+    } else if (mine) {
+      setCoverPhoto(id, null); // 일행이 기본 그림으로 바꿨다
+      changed = true;
+    }
+  }));
+  if (changed && listing()) renderList();
 }
 
 const PAGE = 5;
@@ -1513,6 +1553,7 @@ function renderList() {
     }, String(n + 1))),
     h('button', { type: 'button', className: 'ico-next', 'aria-label': '다음 쪽', disabled: listView.page === pages, onclick: () => go(listView.page + 1) }),
   ]));
+  if (canSync) refreshCovers(list.map((t) => t.id));
   // 공유 일정이 없을 때는 무엇을 하면 되는지와 단추 하나만 보인다.
   $('list-empty').hidden = !none || !canSync;
   $('new-trip').hidden = !canSync;

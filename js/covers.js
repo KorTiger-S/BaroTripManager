@@ -1,6 +1,7 @@
-// 여행 카드의 표지 사진. 이 기기에만 저장한다(일행에게는 보이지 않는다).
+// 여행 카드의 표지 사진. 공유 일정은 서버(images/cover)에도 두고, 이 기기에는 받아 둔 사본을 둔다.
 // 사진은 줄여서 JPEG data URL로 둔다. CSP가 data: 그림만 허용한다.
 const KEY = 'baro-trip:cover:';
+const SYNCED = 'baro-trip:cover-synced:';
 const MAX_W = 960;
 const MAX_H = 640;
 
@@ -43,4 +44,15 @@ export async function shrinkPhoto(file) {
     if (url.length < 400000 || q === 0.55) return url;
   }
   return null;
+}
+
+// 이 기기의 사본이 서버와 맞춰진 적이 있는지. 서버에 없는데 맞춰진 적이 있으면 일행이 지운 것이다.
+export function coverSynced(id) {
+  try { return localStorage.getItem(SYNCED + id) === '1'; } catch { return false; }
+}
+export function markCoverSynced(id, on = true) {
+  try {
+    if (on) localStorage.setItem(SYNCED + id, '1');
+    else localStorage.removeItem(SYNCED + id);
+  } catch { /* 다음에 다시 맞춘다 */ }
 }

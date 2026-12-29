@@ -43,6 +43,29 @@ export async function createRoom(id, trip) {
 const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUID().slice(0, 8);
 
 // onTrip(trip): 일정이 바뀔 때마다. onStatus(상태, 보내지 못한 수): loading, live, offline, gone
+// 여행 표지 사진: 일정 옆 images/cover에 둔다(일정 기록에는 남기지 않는다).
+// 받기: 사진 data URL, 없으면 null. 인터넷이 안 되면 예외.
+export async function getCover(id) {
+  const res = await fetch(endpoint(id, '/images/cover'), { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error('표지 사진을 받지 못했습니다');
+  const data = await res.json();
+  return typeof data === 'string' && data.startsWith('data:image/') ? data : null;
+}
+
+// 올리기(url이 null이면 지우기). 성공하면 true
+export async function putCover(id, url) {
+  try {
+    const res = await fetch(endpoint(id, '/images/cover', { print: 'silent' }), {
+      method: url ? 'PUT' : 'DELETE',
+      body: url ? JSON.stringify(url) : undefined,
+      signal: AbortSignal.timeout(30000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function openRoom(id, { onTrip, onStatus, onReject }) {
   const cache = cachedRoom();
   const mine = cache?.id === id ? cache : null;
