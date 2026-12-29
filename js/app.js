@@ -392,7 +392,10 @@ function renderIdeas() {
   const ideas = trip.days.flatMap((d) => d.items.filter(isIdea));
   $('idea-count').textContent = ideas.length ? String(ideas.length) : '';
   $('idea-empty').hidden = ideas.length > 0;
-  $('idea-drag-hint').hidden = !(ideas.length && fineMouse.matches);
+  $('idea-drag-hint').hidden = !ideas.length;
+  $('idea-drag-hint').textContent = fineMouse.matches
+    ? '끌어서 일정의 원하는 자리나 날짜 탭에 놓으면 바로 들어갑니다.'
+    : '길게 누른 채 끌어서 일정의 원하는 자리나 위쪽 날짜 탭에 놓으면 바로 들어갑니다.';
   $('idea-list').replaceChildren(...ideas.map((item) => h('li', { 'data-id': item.id, draggable: fineMouse.matches },
     h('div', { className: 'idea-main' },
       h('h3', {}, item.title),
@@ -495,6 +498,97 @@ $('days').addEventListener('drop', (event) => {
   clearDrop();
   placeIdea(id, [...$('days').children].indexOf(tab));
 });
+
+/* 휴대폰: 길게 눌러 끌기. 0.4초 동안 손가락을 거의 움직이지 않으면 집어 든다.
+   그 전에 움직이면 보통 스크롤로 둔다. 끄는 동안 화면 위아래 끝에 손가락을 대면 저절로 스크롤된다. */
+const HOLD_MS = 400;
+const touchDrag = { timer: 0, id: null, start: null, ghost: null, x: 0, y: 0, frame: 0, target: null };
+
+function touchTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const tab = el?.closest?.('.day-tab');
+  if (tab) return { tab };
+  if (el?.closest?.('.schedule')) return { before: dropBefore(y) };
+  return null;
+}
+function markTouch() {
+  const { x, y } = touchDrag;
+  touchDrag.ghost.style.transform = `translate(${x - 24}px, ${y - 64}px)`;
+  clearDrop();
+  const got = touchTarget(x, y);
+  touchDrag.target = got;
+  if (got?.tab) got.tab.classList.add('drop-on');
+  else if (got) {
+    document.querySelector('.schedule').classList.add('drop-here');
+    if (got.before) got.before.classList.add('drop-before');
+    else if ($('timeline').children.length) $('timeline').classList.add('drop-end');
+  }
+}
+// 손가락이 날짜 탭 줄 바로 아래나 아래 탭 바로 위에 있으면 그쪽으로 스크롤한다.
+function autoScroll() {
+  if (!touchDrag.ghost) return;
+  const top = $('days').getBoundingClientRect().bottom;
+  const bottom = innerHeight - (document.querySelector('.rail')?.offsetHeight ?? 0);
+  const { y } = touchDrag;
+  const step = y > top && y < top + 70 ? -Math.ceil((top + 70 - y) / 6)
+    : y > bottom - 70 && y < bottom ? Math.ceil((y - bottom + 70) / 6) : 0;
+  if (step) { scrollBy(0, step); markTouch(); }
+  touchDrag.frame = requestAnimationFrame(autoScroll);
+}
+function liftTouch(li) {
+  touchDrag.id = li.dataset.id;
+  dragged = li.dataset.id;
+  navigator.vibrate?.(20);
+  li.classList.add('dragging');
+  document.body.classList.add('drag-idea', 'touch-dragging');
+  touchDrag.ghost = h('div', { className: 'drag-ghost', 'aria-hidden': 'true' }, li.querySelector('h3')?.textContent ?? '');
+  document.body.append(touchDrag.ghost);
+  markTouch();
+  touchDrag.frame = requestAnimationFrame(autoScroll);
+}
+function endTouch(drop) {
+  clearTimeout(touchDrag.timer);
+  if (!touchDrag.ghost) { touchDrag.start = null; return false; }
+  cancelAnimationFrame(touchDrag.frame);
+  const { id, target } = touchDrag;
+  touchDrag.ghost.remove();
+  Object.assign(touchDrag, { id: null, start: null, ghost: null, target: null });
+  dragged = null;
+  clearDrop();
+  document.body.classList.remove('drag-idea', 'touch-dragging');
+  for (const li of document.querySelectorAll('.idea-list .dragging')) li.classList.remove('dragging');
+  if (drop && target?.tab) placeIdea(id, [...$('days').children].indexOf(target.tab));
+  else if (drop && target) placeIdea(id, selected, target.before?.dataset.id ?? null);
+  return true;
+}
+$('idea-list').addEventListener('touchstart', (event) => {
+  const li = event.target.closest('li[data-id]');
+  if (!li || event.touches.length > 1) return;
+  const t = event.touches[0];
+  Object.assign(touchDrag, { start: { x: t.clientX, y: t.clientY }, x: t.clientX, y: t.clientY });
+  clearTimeout(touchDrag.timer);
+  touchDrag.timer = setTimeout(() => liftTouch(li), HOLD_MS);
+}, { passive: true });
+// 집어 든 뒤에는 화면이 스크롤되지 않게 막는다(passive: false).
+addEventListener('touchmove', (event) => {
+  if (!touchDrag.start) return;
+  const t = event.touches[0];
+  touchDrag.x = t.clientX;
+  touchDrag.y = t.clientY;
+  if (!touchDrag.ghost) {
+    if (Math.hypot(t.clientX - touchDrag.start.x, t.clientY - touchDrag.start.y) > 10) endTouch(false);
+    return;
+  }
+  event.preventDefault();
+  markTouch();
+}, { passive: false });
+addEventListener('touchend', (event) => {
+  // 끌기를 마친 손가락이 아래 단추를 누른 것으로 치지 않게 한다.
+  if (endTouch(true)) event.preventDefault();
+});
+addEventListener('touchcancel', () => endTouch(false));
+// 길게 눌렀을 때 뜨는 메뉴를 막는다.
+$('idea-list').addEventListener('contextmenu', (event) => { if (touchDrag.start) event.preventDefault(); });
 
 // 지도 접기: 접은 상태는 이 기기에서 기억한다. 펼칠 때 지도를 다시 그린다.
 function foldMap(folded, remember = true) {
