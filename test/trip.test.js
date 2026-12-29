@@ -198,3 +198,15 @@ test('직접 적은 시간을 읽는다', async () => {
   assert.deepEqual(clockText('00:30'), { pm: false, text: '12:30' });
   assert.deepEqual(clockText('12:00'), { pm: true, text: '12:00' });
 });
+
+test('보관소 항목을 놓은 자리에 넣는다', async () => {
+  const { placeAt } = await import('../js/trip.js');
+  const it = (id, time = '') => ({ id, time });
+  const day = [it('a', '09:00'), it('b', '12:00'), it('c', '18:00')];
+  const ids = (list) => list.map((i) => i.id).join(',');
+  assert.equal(ids(placeAt(day, it('x'), 'b')), 'a,x,b,c');
+  assert.equal(ids(placeAt(day, it('x'), 'a')), 'x,a,b,c');
+  assert.equal(ids(placeAt(day, it('x'))), 'a,b,c,x');
+  assert.equal(ids(placeAt([], it('x'))), 'x');
+  assert.equal(ids(placeAt(day, it('x', '13:00'), 'a')), 'a,b,x,c'); // 시간이 있으면 시간 순서를 따른다
+});

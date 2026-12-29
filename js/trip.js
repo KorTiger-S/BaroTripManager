@@ -131,6 +131,16 @@ export function normalizeTrip(raw) {
   };
 }
 
+// 보관소 항목을 하루 일정의 한 자리에 넣는다. beforeId 앞에, 없으면 맨 끝에 둔다.
+// 시간이 없으면 바로 앞 항목에 붙어 다니므로(sortItems) 놓은 자리가 그대로 유지된다.
+export function placeAt(items, item, beforeId = null) {
+  const rest = items.filter((i) => i.id !== item.id);
+  const at = beforeId ? rest.findIndex((i) => i.id === beforeId) : -1;
+  if (at < 0) rest.push(item);
+  else rest.splice(at, 0, item);
+  return sortItems(rest);
+}
+
 export function resizeDays(days, count) {
   const size = Math.min(MAX_DAYS, Math.max(1, Math.trunc(count) || 1));
   return Array.from({ length: size }, (_, i) => days[i] ?? newDay());

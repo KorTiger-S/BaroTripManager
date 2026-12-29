@@ -1,6 +1,6 @@
 import {
   KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, mapBaseUrl,
-  clockText, isIdea, nextItem, parseClock, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
+  clockText, isIdea, nextItem, parseClock, placeAt, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
 import { SEED, upgradeSaved } from './seed.js';
 import { h } from './dom.js';
@@ -346,7 +346,7 @@ function itemLinks(item) {
 }
 
 function itemRow(item, isNext, number) {
-  const row = h('li', { className: `stop ${item.kind}` },
+  const row = h('li', { className: `stop ${item.kind}`, 'data-id': item.id },
     item.time ? h('time', { dateTime: item.time }, item.time) : h('span', { className: 'no-time' }, '시간 미정'),
     h('button', {
       type: 'button',
@@ -392,7 +392,8 @@ function renderIdeas() {
   const ideas = trip.days.flatMap((d) => d.items.filter(isIdea));
   $('idea-count').textContent = ideas.length ? String(ideas.length) : '';
   $('idea-empty').hidden = ideas.length > 0;
-  $('idea-list').replaceChildren(...ideas.map((item) => h('li', {},
+  $('idea-drag-hint').hidden = !(ideas.length && fineMouse.matches);
+  $('idea-list').replaceChildren(...ideas.map((item) => h('li', { 'data-id': item.id, draggable: fineMouse.matches },
     h('div', { className: 'idea-main' },
       h('h3', {}, item.title),
       item.place ? h('p', { className: 'idea-place ico-pin' }, item.place.length > 60 ? `${item.place.slice(0, 60)}…` : item.place) : null,
@@ -415,6 +416,85 @@ for (const box of document.querySelectorAll('details[id]')) {
   };
 }
 $('idea-add').onclick = () => openItem(null, { kind: 'idea' });
+
+/* 보관소 끌어다 놓기(마우스가 있는 PC). 일정 카드에 놓으면 그 자리에, 날짜 탭에 놓으면 그날 맨 끝에 넣는다.
+   놓을 때는 시간을 알 수 없으므로 '시간 미정'으로 넣고, 바로 앞 항목 뒤에 붙어 있게 한다. */
+const fineMouse = matchMedia('(pointer: fine)');
+fineMouse.addEventListener?.('change', () => render());
+let dragged = null;
+const dropMarks = () => document.querySelectorAll('.drop-before, .drop-end, .drop-on, .drop-here');
+const clearDrop = () => { for (const el of dropMarks()) el.classList.remove('drop-before', 'drop-end', 'drop-on', 'drop-here'); };
+
+function placeIdea(id, day, beforeId = null) {
+  change((t) => {
+    const item = find(t, id);
+    if (!item || !isIdea(item)) return;
+    for (const d of t.days) d.items = d.items.filter((i) => i.id !== id);
+    t.days[day].items = placeAt(t.days[day].items, { ...item, kind: 'see', time: '' }, beforeId);
+  }, { message: `${day + 1}일차에 넣었습니다. 시간은 '수정'에서 정하세요.`, undo: true, day });
+}
+
+$('idea-list').addEventListener('dragstart', (event) => {
+  const li = event.target.closest?.('li[data-id]');
+  if (!li) return;
+  dragged = li.dataset.id;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', li.querySelector('h3')?.textContent ?? '');
+  li.classList.add('dragging');
+  document.body.classList.add('drag-idea');
+});
+$('idea-list').addEventListener('dragend', () => {
+  dragged = null;
+  clearDrop();
+  document.body.classList.remove('drag-idea');
+  for (const li of document.querySelectorAll('.idea-list .dragging')) li.classList.remove('dragging');
+});
+
+// 마우스 높이로 어느 일정 앞에 놓일지 찾는다. 모든 일정보다 아래면 null(맨 끝).
+function dropBefore(y) {
+  const rows = [...$('timeline').children];
+  return rows.find((row) => { const r = row.getBoundingClientRect(); return y < r.top + r.height / 2; }) ?? null;
+}
+const schedule = document.querySelector('.schedule');
+schedule.addEventListener('dragover', (event) => {
+  if (!dragged) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  clearDrop();
+  schedule.classList.add('drop-here');
+  const row = dropBefore(event.clientY);
+  if (row) row.classList.add('drop-before');
+  else if ($('timeline').children.length) $('timeline').classList.add('drop-end');
+});
+schedule.addEventListener('dragleave', (event) => {
+  if (!schedule.contains(event.relatedTarget)) clearDrop();
+});
+schedule.addEventListener('drop', (event) => {
+  if (!dragged) return;
+  event.preventDefault();
+  const before = dropBefore(event.clientY)?.dataset.id ?? null;
+  const id = dragged;
+  clearDrop();
+  placeIdea(id, selected, before);
+});
+$('days').addEventListener('dragover', (event) => {
+  const tab = event.target.closest?.('.day-tab');
+  if (!dragged || !tab) return;
+  event.preventDefault();
+  clearDrop();
+  tab.classList.add('drop-on');
+});
+$('days').addEventListener('dragleave', (event) => {
+  if (!$('days').contains(event.relatedTarget)) clearDrop();
+});
+$('days').addEventListener('drop', (event) => {
+  const tab = event.target.closest?.('.day-tab');
+  if (!dragged || !tab) return;
+  event.preventDefault();
+  const id = dragged;
+  clearDrop();
+  placeIdea(id, [...$('days').children].indexOf(tab));
+});
 
 // 지도 접기: 접은 상태는 이 기기에서 기억한다. 펼칠 때 지도를 다시 그린다.
 function foldMap(folded, remember = true) {
