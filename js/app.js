@@ -369,7 +369,7 @@ const find = (t, id) => t.days.flatMap((d) => d.items).find((i) => i.id === id);
 function renderTodos() {
   const done = trip.todos.filter((t) => t.done).length;
   $('todo-count').textContent = trip.todos.length ? `${done} / ${trip.todos.length}` : '';
-  $('todo-list').replaceChildren(...trip.todos.map((todo) => h('li', {},
+  $('todo-list').replaceChildren(...trip.todos.map((todo) => h('li', { 'data-id': todo.id, draggable: fineMouse.matches },
     h('label', {},
       h('input', {
         type: 'checkbox',
@@ -425,6 +425,7 @@ $('idea-add').onclick = () => openItem(null, { kind: 'idea' });
 const fineMouse = matchMedia('(pointer: fine)');
 fineMouse.addEventListener?.('change', () => render());
 let dragged = null;
+let dragKind = 'item'; // 'item'(보관소·일정) 또는 'todo'(할 일)
 const dropMarks = () => document.querySelectorAll('.drop-before, .drop-end, .drop-on, .drop-here');
 const clearDrop = () => { for (const el of dropMarks()) el.classList.remove('drop-before', 'drop-end', 'drop-on', 'drop-here'); };
 
@@ -448,21 +449,38 @@ function placeIdea(id, day, beforeId = null) {
   commit(next, { message, undo: true, day });
 }
 
-// 보관소 항목과 일정 줄 모두 끌 수 있다.
-const dragSources = [$('idea-list'), $('timeline')];
+// 할 일은 할 일 목록 안에서만 순서를 바꾼다.
+function moveTodo(id, beforeId = null) {
+  if (id === beforeId) return;
+  const next = structuredClone(trip);
+  const todo = next.todos.find((t) => t.id === id);
+  if (!todo) return;
+  const rest = next.todos.filter((t) => t.id !== id);
+  const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
+  rest.splice(at < 0 ? rest.length : at, 0, todo);
+  next.todos = rest;
+  if (JSON.stringify(next.todos) === JSON.stringify(trip.todos)) return;
+  commit(next, { message: '할 일 순서를 바꿨습니다.', undo: true });
+}
+const kindOf = (li) => (li.closest('#todo-list') ? 'todo' : 'item');
+const labelOf = (li) => li.querySelector('h3, label span')?.textContent ?? '';
+
+// 보관소 항목, 일정 줄, 할 일을 끌 수 있다.
+const dragSources = [$('idea-list'), $('timeline'), $('todo-list')];
 const onDragStart = (event) => {
   const li = event.target.closest?.('li[data-id]');
   if (!li) return;
   dragged = li.dataset.id;
+  dragKind = kindOf(li);
   event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', li.querySelector('h3')?.textContent ?? '');
+  event.dataTransfer.setData('text/plain', labelOf(li));
   li.classList.add('dragging');
-  document.body.classList.add('drag-idea');
+  document.body.classList.add(dragKind === 'todo' ? 'drag-todo' : 'drag-idea');
 };
 const onDragEnd = () => {
   dragged = null;
   clearDrop();
-  document.body.classList.remove('drag-idea');
+  document.body.classList.remove('drag-idea', 'drag-todo');
   for (const li of document.querySelectorAll('.dragging')) li.classList.remove('dragging');
 };
 for (const source of dragSources) {
@@ -471,13 +489,13 @@ for (const source of dragSources) {
 }
 
 // 마우스 높이로 어느 일정 앞에 놓일지 찾는다. 모든 일정보다 아래면 null(맨 끝).
-function dropBefore(y) {
-  const rows = [...$('timeline').children];
+function dropBefore(y, list = $('timeline')) {
+  const rows = [...list.children];
   return rows.find((row) => { const r = row.getBoundingClientRect(); return y < r.top + r.height / 2; }) ?? null;
 }
 const schedule = document.querySelector('.schedule');
 schedule.addEventListener('dragover', (event) => {
-  if (!dragged) return;
+  if (!dragged || dragKind !== 'item') return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
   clearDrop();
@@ -490,7 +508,7 @@ schedule.addEventListener('dragleave', (event) => {
   if (!schedule.contains(event.relatedTarget)) clearDrop();
 });
 schedule.addEventListener('drop', (event) => {
-  if (!dragged) return;
+  if (!dragged || dragKind !== 'item') return;
   event.preventDefault();
   const before = dropBefore(event.clientY)?.dataset.id ?? null;
   const id = dragged;
@@ -499,7 +517,7 @@ schedule.addEventListener('drop', (event) => {
 });
 $('days').addEventListener('dragover', (event) => {
   const tab = event.target.closest?.('.day-tab');
-  if (!dragged || !tab) return;
+  if (!dragged || dragKind !== 'item' || !tab) return;
   event.preventDefault();
   clearDrop();
   tab.classList.add('drop-on');
@@ -509,11 +527,33 @@ $('days').addEventListener('dragleave', (event) => {
 });
 $('days').addEventListener('drop', (event) => {
   const tab = event.target.closest?.('.day-tab');
-  if (!dragged || !tab) return;
+  if (!dragged || dragKind !== 'item' || !tab) return;
   event.preventDefault();
   const id = dragged;
   clearDrop();
   placeIdea(id, [...$('days').children].indexOf(tab));
+});
+
+const todoList = $('todo-list');
+todoList.addEventListener('dragover', (event) => {
+  if (!dragged || dragKind !== 'todo') return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  clearDrop();
+  const row = dropBefore(event.clientY, todoList);
+  if (row) row.classList.add('drop-before');
+  else todoList.classList.add('drop-end');
+});
+todoList.addEventListener('dragleave', (event) => {
+  if (!todoList.contains(event.relatedTarget)) clearDrop();
+});
+todoList.addEventListener('drop', (event) => {
+  if (!dragged || dragKind !== 'todo') return;
+  event.preventDefault();
+  const before = dropBefore(event.clientY, todoList)?.dataset.id ?? null;
+  const id = dragged;
+  clearDrop();
+  moveTodo(id, before);
 });
 
 /* 휴대폰: 길게 눌러 끌기. 0.4초 동안 손가락을 거의 움직이지 않으면 집어 든다.
@@ -523,6 +563,7 @@ const touchDrag = { timer: 0, id: null, start: null, ghost: null, x: 0, y: 0, fr
 
 function touchTarget(x, y) {
   const el = document.elementFromPoint(x, y);
+  if (dragKind === 'todo') return el?.closest?.('#todo-box') ? { todo: dropBefore(y, $('todo-list')) } : null;
   const tab = el?.closest?.('.day-tab');
   if (tab) return { tab };
   if (el?.closest?.('.schedule')) return { before: dropBefore(y) };
@@ -534,7 +575,10 @@ function markTouch() {
   clearDrop();
   const got = touchTarget(x, y);
   touchDrag.target = got;
-  if (got?.tab) got.tab.classList.add('drop-on');
+  if (got && 'todo' in got) {
+    if (got.todo) got.todo.classList.add('drop-before');
+    else $('todo-list').classList.add('drop-end');
+  } else if (got?.tab) got.tab.classList.add('drop-on');
   else if (got) {
     document.querySelector('.schedule').classList.add('drop-here');
     if (got.before) got.before.classList.add('drop-before');
@@ -555,10 +599,11 @@ function autoScroll() {
 function liftTouch(li) {
   touchDrag.id = li.dataset.id;
   dragged = li.dataset.id;
+  dragKind = kindOf(li);
   navigator.vibrate?.(20);
   li.classList.add('dragging');
-  document.body.classList.add('drag-idea', 'touch-dragging');
-  touchDrag.ghost = h('div', { className: 'drag-ghost', 'aria-hidden': 'true' }, li.querySelector('h3')?.textContent ?? '');
+  document.body.classList.add(dragKind === 'todo' ? 'drag-todo' : 'drag-idea', 'touch-dragging');
+  touchDrag.ghost = h('div', { className: 'drag-ghost', 'aria-hidden': 'true' }, labelOf(li));
   document.body.append(touchDrag.ghost);
   markTouch();
   touchDrag.frame = requestAnimationFrame(autoScroll);
@@ -572,9 +617,10 @@ function endTouch(drop) {
   Object.assign(touchDrag, { id: null, start: null, ghost: null, target: null });
   dragged = null;
   clearDrop();
-  document.body.classList.remove('drag-idea', 'touch-dragging');
+  document.body.classList.remove('drag-idea', 'drag-todo', 'touch-dragging');
   for (const li of document.querySelectorAll('.dragging')) li.classList.remove('dragging');
-  if (drop && target?.tab) placeIdea(id, [...$('days').children].indexOf(target.tab));
+  if (drop && target && 'todo' in target) moveTodo(id, target.todo?.dataset.id ?? null);
+  else if (drop && target?.tab) placeIdea(id, [...$('days').children].indexOf(target.tab));
   else if (drop && target) placeIdea(id, selected, target.before?.dataset.id ?? null);
   return true;
 }

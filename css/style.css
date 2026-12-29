@@ -671,6 +671,16 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .stop.drop-before::after { top: -2px; }
 .timeline.drop-end::after { bottom: -10px; }
 .drag-idea .day-tab { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sign) 20%, transparent); }
+#todo-list { position: relative; }
+#todo-list li { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#todo-list li[draggable=true] { cursor: grab; }
+#todo-list li.dragging { opacity: .4; }
+#todo-list li.drop-before::after, #todo-list.drop-end::after {
+  content: ""; position: absolute; z-index: 2; left: 0; right: 0; height: 4px;
+  background: var(--sign); border-radius: 2px; pointer-events: none;
+}
+#todo-list li.drop-before::after { top: -2px; }
+#todo-list.drop-end::after { bottom: -2px; }
 .idea-list li, .stop { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .stop[draggable=true] { cursor: grab; }
 .stop.dragging { opacity: .4; }
