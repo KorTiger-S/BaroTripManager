@@ -706,7 +706,9 @@ dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px;
 .ampm { flex: none; display: flex; padding: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
 .ampm button { min-width: 40px; min-height: 36px; padding: 0 6px; background: none; border: 0; border-radius: 9px; color: var(--soft); font-size: .875rem; font-weight: 600; }
 .ampm button[aria-pressed=true] { background: var(--sign); color: #fff; font-weight: 700; }
-.clock input { flex: 1; min-width: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; text-align: center; }
+.clock { align-items: center; }
+.clock input { flex: 1; min-width: 0; max-width: 80px; padding: 8px 6px; font-size: 1.125rem; font-variant-numeric: tabular-nums; text-align: center; }
+.colon { flex: none; font-size: 1.125rem; font-weight: 700; color: var(--soft); }
 .clock-note { margin-top: -8px; }
 
 .money-input { position: relative; display: block; }

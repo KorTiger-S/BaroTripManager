@@ -639,7 +639,7 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
     const idea = form.elements.kind.value === 'idea';
     form.elements.day.closest('.row').hidden = idea;
     // 숨긴 시간 칸이 잘못된 값으로 저장을 막지 않게 비운다.
-    if (idea) { $('clock').value = ''; readClock(); }
+    if (idea) { $('clock-h').value = ''; $('clock-m').value = ''; readClock(); }
     $('clock-note').hidden = idea;
   };
   form.elements.kind.onchange = dated;
@@ -683,48 +683,85 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
   setClock(time);
 }
 
-/* 시간 칸: 숫자로 적고 오전/오후는 단추로 고른다. 실제 값은 숨은 time 칸에 'HH:MM'으로 둔다. */
+/* 시간 칸: 시와 분을 따로 숫자로 적고, 오전/오후는 단추로 고른다. 실제 값은 숨은 time 칸에 'HH:MM'으로 둔다. */
 const clockForm = () => $('item-dialog').querySelector('form');
 let clockPm = false;
 function showPm(pm) {
   clockPm = pm;
   for (const b of document.querySelectorAll('.ampm button')) b.setAttribute('aria-pressed', String((b.dataset.pm === '1') === pm));
 }
+// 'HH:MM'을 칸에 나눠 넣는다. 시는 12시간으로 보인다.
+function fillClock(time) {
+  const [text, mm] = time ? clockText(time).text.split(':') : ['', ''];
+  $('clock-h').value = text;
+  $('clock-m').value = mm;
+}
 function setClock(time) {
-  const shown = time ? clockText(time) : { pm: clockPm, text: '' };
-  showPm(shown.pm);
-  $('clock').value = shown.text;
+  if (time) showPm(clockText(time).pm);
+  fillClock(time);
   readClock();
 }
-// 적은 글자를 읽어 숨은 칸에 넣고, 어떻게 저장될지 아래에 알려 준다.
+// 시 칸에 '1430', '14:30', '오후 2시'처럼 한꺼번에 적거나 붙여 넣으면 시와 분으로 나눈다.
+function splitHour() {
+  const raw = $('clock-h').value.trim();
+  if (/^\d{0,2}$/.test(raw)) return;
+  const got = parseClock(raw, clockPm);
+  if (!got?.time) return;
+  showPm(got.pm);
+  fillClock(got.time);
+  $('clock-m').focus();
+}
+// 시·분을 읽어 숨은 칸에 넣고, 어떻게 저장될지 아래에 알려 준다.
 function readClock() {
-  const got = parseClock($('clock').value, clockPm);
+  const hour = $('clock-h').value.trim();
+  const minute = $('clock-m').value.trim();
   const hidden = clockForm().elements.time;
+  const got = !hour && !minute ? { time: '', pm: clockPm }
+    : /^\d{1,2}$/.test(hour) && /^\d{0,2}$/.test(minute) ? parseClock(`${hour}:${minute || '0'}`, clockPm) : null;
   if (!got) {
     hidden.value = '';
-    $('clock').setCustomValidity('시간을 확인해 주세요. 예: 9:30, 1430');
-    $('clock-note').textContent = '시간을 확인해 주세요. 예: 9:30, 1430, 오후 2시';
+    $('clock-h').setCustomValidity('시간을 확인해 주세요');
+    $('clock-note').textContent = '시간을 확인해 주세요. 시는 0~23, 분은 0~59입니다.';
     return null;
   }
-  $('clock').setCustomValidity('');
+  $('clock-h').setCustomValidity('');
   hidden.value = got.time;
   if (got.time) showPm(got.pm);
   $('clock-note').textContent = got.time ? `${got.pm ? '오후' : '오전'} ${clockText(got.time).text}에 넣습니다.` : '';
   return got;
 }
-$('clock').oninput = readClock;
-// 칸을 벗어나면 12시간 글자로 정리한다. 예: 1430 → 2:30 (오후)
-$('clock').onblur = () => {
-  const got = readClock();
-  if (got?.time) $('clock').value = clockText(got.time).text;
+$('clock-h').oninput = () => {
+  splitHour();
+  const hour = $('clock-h').value;
+  readClock();
+  // 두 자리이거나 3~9처럼 더 이어질 수 없는 숫자면 분 칸으로 넘어간다.
+  if (document.activeElement === $('clock-h') && (/^\d{2}$/.test(hour) || /^[3-9]$/.test(hour))) {
+    $('clock-m').focus();
+    $('clock-m').select();
+  }
 };
+$('clock-m').oninput = readClock;
+// 분 칸이 비었을 때 지우기를 누르면 시 칸으로 돌아간다.
+$('clock-m').onkeydown = (event) => {
+  if (event.key === 'Backspace' && !$('clock-m').value) {
+    event.preventDefault();
+    $('clock-h').focus();
+  }
+};
+// 칸을 벗어나면 12시간 글자로 정리한다. 예: 시 14 → 2 (오후), 분 5 → 05. 비어 있는 분 칸은 그대로 둔다.
+$('clock-h').addEventListener('blur', () => {
+  const got = readClock();
+  if (got?.time) $('clock-h').value = clockText(got.time).text.split(':')[0];
+});
+$('clock-m').addEventListener('blur', () => {
+  if (readClock()?.time && $('clock-m').value) $('clock-m').value = $('clock-m').value.padStart(2, '0');
+});
 for (const b of document.querySelectorAll('.ampm button')) {
   b.onclick = () => {
-    const pm = b.dataset.pm === '1';
-    const got = parseClock($('clock').value, clockPm);
-    showPm(pm);
-    // 이미 적은 시각은 같은 시·분으로 오전/오후만 바꾼다.
-    if (got?.time) $('clock').value = clockText(got.time).text;
+    const got = readClock();
+    showPm(b.dataset.pm === '1');
+    // 이미 적은 시각은 같은 시·분으로 오전/오후만 바꾼다. 분 칸은 건드리지 않는다.
+    if (got?.time) $('clock-h').value = clockText(got.time).text.split(':')[0];
     readClock();
   };
 }

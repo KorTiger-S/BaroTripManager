@@ -200,13 +200,15 @@
       <div class="row">
         <label>날짜<select name="day"></select></label>
         <div class="time-field">
-          <label for="clock">시간</label>
+          <label for="clock-h">시간</label>
           <div class="clock">
             <div class="ampm" role="group" aria-label="오전 오후">
               <button type="button" data-pm="0" aria-pressed="true">오전</button>
               <button type="button" data-pm="1" aria-pressed="false">오후</button>
             </div>
-            <input id="clock" inputmode="numeric" autocomplete="off" placeholder="9:30" aria-describedby="clock-note">
+            <input id="clock-h" inputmode="numeric" autocomplete="off" placeholder="시" aria-label="시" aria-describedby="clock-note" maxlength="5">
+            <span class="colon" aria-hidden="true">:</span>
+            <input id="clock-m" inputmode="numeric" autocomplete="off" placeholder="분" aria-label="분" maxlength="2">
           </div>
           <input type="hidden" name="time">
         </div>
