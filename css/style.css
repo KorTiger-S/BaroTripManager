@@ -1163,3 +1163,6 @@ noscript { display: block; padding: 24px var(--pad); }
 .split-list input, .cat-list input { position: absolute; opacity: 0; pointer-events: none; }
 .split-list label:has(input:checked), .cat-list label:has(input:checked) { background: var(--sign); border-color: var(--sign); color: #fff; }
 .split-list label:has(input:focus-visible), .cat-list label:has(input:focus-visible) { outline: 3px solid var(--amber); outline-offset: 2px; }
+.dialog-actions:has(.form-error:not(:empty)) { flex-wrap: wrap; }
+.form-error { flex: 1 0 100%; margin: 0 0 4px; padding: 10px 14px; background: #fdecea; border-radius: 12px; color: var(--danger); font-weight: 600; }
+.form-error:empty { display: none; }

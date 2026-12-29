@@ -980,9 +980,25 @@ async function openImage(item) {
 }
 
 // 저장을 누르면 onSave(form 값), 삭제를 누르면 onDelete를 부른다.
-function openDialog(id, values, { onSave, onDelete, onClose }) {
+// check(form)가 문구를 돌려주면 창을 닫지 않고 그 문구를 창 안에 보인다(적은 내용이 사라지지 않게).
+function openDialog(id, values, { onSave, onDelete, onClose, check }) {
   const dialog = $(id);
   const form = dialog.querySelector('form');
+  let error = form.querySelector('.form-error');
+  if (!error) {
+    error = h('p', { className: 'form-error', role: 'alert' });
+    // 아래에 붙은 단추 줄 안에 두어 창을 내려 보지 않아도 보이게 한다.
+    form.querySelector('.dialog-actions')?.prepend(error);
+  }
+  error.textContent = '';
+  form.onsubmit = (event) => {
+    const problem = event.submitter?.value === 'save' ? check?.(form) : '';
+    if (!problem) return;
+    event.preventDefault();
+    error.textContent = problem;
+  };
+  form.oninput = () => { error.textContent = ''; };
+  form.onchange = form.oninput;
   for (const [name, value] of Object.entries(values)) {
     if (typeof value === 'boolean') form.elements[name].checked = value;
     else form.elements[name].value = value;
@@ -1419,17 +1435,21 @@ function openExpense(e = null) {
   form.elements.amount.value = e ? String(e.amount) : '';
   form.elements.date.value = e ? e.date : (dates.includes(today) ? today : '');
   form.elements.payer.value = e?.payer ?? me;
+  // '모두'는 언제나 모두를 고른다(다시 눌러도 모두 풀리지 않는다).
   $('split-all').onclick = () => {
-    const boxes = [...form.querySelectorAll('[name=split]')];
-    const on = !boxes.every((b) => b.checked);
-    for (const b of boxes) b.checked = on;
+    for (const b of form.querySelectorAll('[name=split]')) b.checked = true;
+    form.oninput?.();
   };
   openDialog('expense-dialog', {}, {
+    check() {
+      if (!form.elements.title.value.trim()) return '내용을 적어 주세요.';
+      if (!Number.isFinite(parseAmount(form.elements.amount.value))) return '금액을 숫자로 적어 주세요. 예: 3,200';
+      if (!form.querySelector('[name=split]:checked')) return '나눌 사람을 한 명 이상 골라 주세요.';
+      return '';
+    },
     onSave() {
       const amount = parseAmount(form.elements.amount.value);
       const split = [...form.querySelectorAll('[name=split]:checked')].map((b) => b.value);
-      if (!Number.isFinite(amount) || !form.elements.title.value.trim()) { toast('내용과 금액을 확인해 주세요.'); return; }
-      if (!split.length) { toast('나눌 사람을 한 명 이상 골라 주세요.'); return; }
       // 나눌 사람은 늘 적어 둔다. 나중에 들어온 멤버가 예전 지출을 함께 내지 않도록.
       const next = {
         id: e?.id ?? crypto.randomUUID(),
