@@ -16,6 +16,7 @@ import {
 } from './country.js';
 import { describeChange } from './tree.js';
 import { ROOM_ID, cachedRoom, canSync, createRoom, openRoom } from './sync.js';
+import { coverPhoto, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
 
 const STORE = 'baro-trip:v1';
@@ -1273,16 +1274,19 @@ const nights = (days) => (days > 1 ? `${days - 1}박 ${days}일` : '당일치기
 // 카드 아무 데나 누르면 열린다(.open 단추가 카드 전체를 덮는다).
 function tripCard(t) {
   const country = countryOf(t);
+  const photo = coverPhoto(t.id);
   const kind = t.local ? (t.example ? '예시' : '이 기기에만') : '공유 중';
   const more = h('details', { className: 'more' },
     h('summary', { className: 'ico-more', 'aria-label': `${t.title} 메뉴` }),
     h('div', { className: 'more-menu' },
       h('button', { type: 'button', onclick: t.onOpen }, '열기'),
+      h('button', { type: 'button', onclick: () => pickCover(t) }, photo ? '표지 사진 바꾸기' : '표지 사진 넣기'),
+      photo ? h('button', { type: 'button', onclick: () => clearCover(t, photo) }, '기본 그림으로') : null,
       t.onDrop ? h('button', { type: 'button', className: 'remove-trip', onclick: t.onDrop }, '목록에서 빼기') : null));
   const place = t.place || country.name.replace(/\(.*\)/, '');
   return h('li', { className: `trip-card${t.current ? ' current' : ''}${t.past ? ' past' : ''}` },
     h('div', { className: 'cover' },
-      h('img', { src: `icons/covers/${coverOf(t.country ?? country.code, `${t.title} ${t.place ?? ''}`)}.svg`, alt: '', loading: 'lazy' }),
+      h('img', { src: photo ?? `icons/covers/${coverOf(t.country ?? country.code, `${t.title} ${t.place ?? ''}`)}.svg`, alt: '', loading: 'lazy' }),
       h('span', { className: `cover-badge ${t.local ? 'ico-device' : 'ico-send'}` }, kind)),
     h('div', { className: 'card-body' },
       h('h2', {},
@@ -1303,6 +1307,30 @@ function canSwitch() {
   if (!room?.unsent()) return true;
   toast('아직 저장하지 못한 내용이 있습니다. 인터넷에 연결된 뒤 다시 골라 주세요.');
   return false;
+}
+
+// 표지 사진: 카드 메뉴에서 고른다. 이 기기에만 저장한다.
+let coverFor = null;
+function pickCover(t) {
+  coverFor = t;
+  $('cover-file').value = '';
+  $('cover-file').click();
+}
+$('cover-file').onchange = async () => {
+  const t = coverFor;
+  const file = $('cover-file').files[0];
+  if (!t || !file) return;
+  const url = await shrinkPhoto(file);
+  if (!url) return toast('이 파일은 사진으로 읽지 못했습니다. JPG나 PNG 사진을 골라 주세요.');
+  const before = coverPhoto(t.id);
+  if (!setCoverPhoto(t.id, url)) return toast('이 기기에 저장할 공간이 모자랍니다. 다른 여행의 표지 사진을 지우고 다시 해 주세요.');
+  renderList();
+  toast('표지 사진을 넣었습니다. 이 기기에서만 보입니다.', () => { setCoverPhoto(t.id, before); renderList(); });
+};
+function clearCover(t, photo) {
+  setCoverPhoto(t.id, null);
+  renderList();
+  toast('기본 그림으로 바꿨습니다.', () => { setCoverPhoto(t.id, photo); renderList(); });
 }
 
 const PAGE = 5;
@@ -1396,7 +1424,6 @@ document.addEventListener('click', (event) => {
   for (const d of document.querySelectorAll('.trip-card details.more[open]')) if (!d.contains(event.target)) d.open = false;
 });
 
-$('list-empty-new').onclick = () => $('new-trip').onclick();
 
 $('new-trip').onclick = () => {
   const form = $('new-trip-dialog').querySelector('form');
