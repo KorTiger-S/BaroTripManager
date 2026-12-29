@@ -305,10 +305,6 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .list-hero p { color: #3c4b63; }
 .list-bear { position: absolute; z-index: 1; right: clamp(12px, 4vw, 56px); bottom: -8px; width: clamp(104px, 16vw, 168px); height: auto; filter: drop-shadow(0 6px 12px rgb(10 40 100 / .18)); }
 .new-trip {
-  position: absolute;
-  z-index: 2;
-  top: 16px;
-  right: 16px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -817,16 +813,22 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 
 /* 계정 */
 body:not(.can-login) .login-only { display: none !important; }
-.account-chip {
-  position: absolute; z-index: 2; top: 16px; left: 16px;
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; max-width: 46%; padding: 0 16px 0 6px;
-  background: rgb(255 255 255 / .92); color: #1b2433; border: 0; border-radius: 999px;
-  box-shadow: 0 2px 8px rgb(0 20 60 / .12); font-weight: 700;
+.hero-actions { position: absolute; z-index: 2; top: 16px; right: 16px; display: flex; align-items: center; gap: 8px; }
+.account-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; }
+.account-btn .avatar { width: 40px; height: 40px; font-size: 1rem; }
+.account-btn.in { background: #fff; box-shadow: 0 2px 8px rgb(0 20 60 / .18); padding: 2px; }
+.list-hero .account-btn.out { padding: 0 16px; background: rgb(255 255 255 / .95); color: #1b2433; box-shadow: 0 2px 8px rgb(0 20 60 / .12); font-weight: 700; }
+.account-menu {
+  position: fixed; z-index: 8; width: min(280px, calc(100vw - 24px)); padding: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 32px rgb(0 20 60 / .22);
 }
-.account-chip.out { padding-left: 14px; }
-.account-chip .avatar { width: 32px; height: 32px; font-size: .9375rem; }
-.account-chip span.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-me { display: flex; align-items: center; gap: 12px; padding: 8px 8px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.account-menu-me .avatar { width: 44px; height: 44px; font-size: 1.125rem; }
+.account-menu-me div { display: grid; min-width: 0; }
+.account-menu-me b, .account-menu-me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-me div span { color: var(--soft); font-size: .875rem; }
+.account-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; background: none; border: 0; border-radius: 12px; text-align: left; font-weight: 600; }
+.account-menu button:hover { background: var(--tint); }
 .avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--tint); }
 .avatar.initial { display: grid; place-items: center; background: var(--sign); color: #fff; font-weight: 800; font-size: 1.375rem; }
 .account-dialog { width: min(440px, calc(100vw - 24px)); }
@@ -846,12 +848,6 @@ body:not(.can-login) .login-only { display: none !important; }
 .account-danger summary { min-height: 44px; display: flex; align-items: center; color: var(--soft); cursor: pointer; }
 .account-danger p { margin: 4px 0 10px; color: var(--soft); font-size: .9375rem; }
 .account-danger .danger { margin: 0 0 12px; }
-@media (max-width: 599px) {
-  .account-chip { top: 14px; left: 14px; }
-  .account-chip .label { display: none; }
-  .account-chip.out .label { display: inline; }
-  .account-chip:not(.out) { padding: 4px; }
-}
 
 /* 준비물 체크리스트 */
 .packing-dialog { width: min(560px, calc(100vw - 24px)); }

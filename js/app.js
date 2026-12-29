@@ -1916,19 +1916,69 @@ const pendingDrops = () => { try { return JSON.parse(localStorage.getItem(PENDIN
 const setPendingDrops = (ids) => { try { localStorage.setItem(PENDING, JSON.stringify(ids)); } catch { /* 다음에 */ } };
 let syncState = { at: 0, error: '' };
 
+// 오른쪽 위 계정 단추: 로그인 전에는 '로그인', 로그인하면 얼굴. 얼굴을 누르면 계정 메뉴가 열린다.
 function renderAccountChip() {
   const me = account();
-  const chip = $('account-chip');
-  chip.hidden = !canLogin;
-  chip.classList.toggle('out', !me);
-  if (!me) {
-    chip.replaceChildren(h('span', { className: 'label' }, '로그인'));
-    chip.setAttribute('aria-label', 'Google로 로그인');
-    return;
+  for (const btn of document.querySelectorAll('.account-btn')) {
+    btn.classList.toggle('in', Boolean(me));
+    btn.classList.toggle('out', !me);
+    const round = btn.classList.contains('round');
+    if (!me) {
+      btn.className = btn.className.replace(/ ?ico-user/g, '') + (round ? ' ico-user' : '');
+      btn.replaceChildren(round ? h('span', { className: 'sr' }, '로그인') : '로그인');
+      btn.setAttribute('aria-label', 'Google로 로그인');
+      btn.removeAttribute('aria-haspopup');
+    } else {
+      btn.classList.remove('ico-user');
+      btn.replaceChildren(avatar(me));
+      btn.setAttribute('aria-label', `내 계정: ${me.name || me.email}`);
+      btn.setAttribute('aria-haspopup', 'menu');
+    }
+    btn.title = me ? (me.name || me.email) : '로그인';
   }
-  chip.replaceChildren(avatar(me), h('span', { className: 'label' }, me.name || me.email));
-  chip.setAttribute('aria-label', `내 계정: ${me.name || me.email}`);
+  if (!me) closeAccountMenu();
 }
+
+let menuFrom = null;
+function closeAccountMenu() {
+  $('account-menu').hidden = true;
+  menuFrom?.setAttribute('aria-expanded', 'false');
+  menuFrom = null;
+}
+function openAccountMenu(btn) {
+  const me = account();
+  if (!me) return openAccount();
+  if (menuFrom === btn) return closeAccountMenu();
+  closeAccountMenu();
+  closeMore();
+  menuFrom = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  $('account-menu-face').replaceChildren(avatar(me));
+  $('account-menu-name').textContent = me.name || '이름 없음';
+  $('account-menu-email').textContent = me.email;
+  $('account-menu').hidden = false;
+  placeAccountMenu();
+  $('account-menu-open').focus({ preventScroll: true });
+}
+// 메뉴는 단추 바로 아래에 붙는다. 화면을 굴리면 단추를 따라간다.
+function placeAccountMenu() {
+  if (!menuFrom) return;
+  const r = menuFrom.getBoundingClientRect();
+  const menu = $('account-menu');
+  menu.style.top = `${Math.round(r.bottom + 8)}px`;
+  menu.style.right = `${Math.max(12, Math.round(innerWidth - r.right))}px`;
+}
+for (const btn of document.querySelectorAll('.account-btn')) {
+  btn.onclick = (e) => { e.stopPropagation(); openAccountMenu(btn); };
+}
+$('account-menu-open').onclick = () => { closeAccountMenu(); openAccount(); };
+$('account-menu-out').onclick = () => { closeAccountMenu(); $('sign-out').click(); };
+document.addEventListener('click', (e) => { if (menuFrom && !$('account-menu').contains(e.target)) closeAccountMenu(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menuFrom) { const from = menuFrom; closeAccountMenu(); from.focus(); }
+});
+addEventListener('resize', placeAccountMenu);
+addEventListener('scroll', placeAccountMenu, { passive: true });
 function avatar(me) {
   return me.photo
     ? h('img', { className: 'avatar', src: me.photo, alt: '', referrerPolicy: 'no-referrer' })

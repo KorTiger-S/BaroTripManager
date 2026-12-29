@@ -28,14 +28,12 @@
     <button type="button" class="go ico-check" data-go="todos">할 일</button>
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
-    <button type="button" class="go ico-user wide-only login-only" data-go="account">내 계정</button>
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
     <div id="more-sheet" class="more-sheet" hidden>
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
       <button type="button" class="ico-bookmark" data-go="manage">여행 관리</button>
       <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
       <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
-      <button type="button" class="ico-user login-only" data-go="account">내 계정</button>
     </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
@@ -60,6 +58,7 @@
         <a href="#trips" id="to-list" class="round ico-list" title="여행 목록"><span class="sr">여행 목록</span></a>
         <button type="button" id="edit-trip" class="round ico-pen" title="여행 정보 수정"><span class="sr">여행 정보 수정</span></button>
         <button type="button" id="share" class="round ico-share" title="일정 공유"><span class="sr">일정 공유</span></button>
+        <button type="button" class="round account-btn login-only" aria-haspopup="menu" aria-expanded="false"></button>
       </div>
     </div>
   </header>
@@ -79,8 +78,10 @@
         <p>지금까지의 여행과 새로운 여행을 확인해 보세요!</p>
       </div>
       <img class="list-bear" src="icons/bear.png" alt="" width="136" height="155">
-      <button type="button" id="new-trip" class="new-trip ico-plus">새 여행 만들기</button>
-      <button type="button" id="account-chip" class="account-chip" data-go="account" hidden></button>
+      <div class="hero-actions">
+        <button type="button" id="new-trip" class="new-trip ico-plus">새 여행 만들기</button>
+        <button type="button" class="account-btn login-only" aria-haspopup="menu" aria-expanded="false"></button>
+      </div>
     </div>
     <div class="list-tools">
       <div id="list-filters" class="filters" role="group" aria-label="여행 고르기">
@@ -370,6 +371,15 @@
       </div>
     </form>
   </dialog>
+
+  <div id="account-menu" class="account-menu" role="menu" hidden>
+    <div class="account-menu-me">
+      <span id="account-menu-face"></span>
+      <div><b id="account-menu-name"></b><span id="account-menu-email"></span></div>
+    </div>
+    <button type="button" role="menuitem" id="account-menu-open" class="ico-user">내 계정</button>
+    <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
+  </div>
 
   <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-heading">
     <div id="account-out">
