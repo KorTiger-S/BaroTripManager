@@ -116,7 +116,7 @@ export function describeChange(before, after) {
     }
     for (const [id, x] of old) if (!now.has(id)) notes.push(`${name(x)} 삭제: ${label(x)}`);
   };
-  compare(items(before), items(after), (x) => `${x.day}일차 ${isIdea(x) ? '할 만한 것' : '일정'}`, (x) => x.title);
+  compare(items(before), items(after), (x) => `${x.day}일차 ${isIdea(x) ? '보관소' : '일정'}`, (x) => x.title);
   compare(todos(before), todos(after), () => '할 일', (x) => x.text);
 
   const info = (t) => [t.title, t.start, t.days.length, t.country];

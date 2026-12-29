@@ -2,7 +2,7 @@
 import { isCountry } from './country.js';
 import { coordsText, parseCoords } from './geo.js';
 
-export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유', idea: '할 만한 것' };
+export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유', idea: '일정 보관소' };
 export const ZOOMS = { 0: '자동', 9: '섬 전체', 10: '여러 도시', 12: '한 도시', 14: '동네' };
 export const REVISION = 2;
 export const MAX_DAYS = 60;
@@ -57,7 +57,7 @@ export function normalizeItem(raw = {}) {
   };
 }
 
-// '할 만한 것'은 아직 정하지 않은 후보라서 하루 일정, 번호, 지도에서 뺀다.
+// 일정 보관소 항목(kind: idea)은 아직 날짜를 정하지 않은 후보라서 하루 일정, 번호, 지도에서 뺀다.
 export const isIdea = (item) => item.kind === 'idea';
 export const planned = (items) => items.filter((i) => !isIdea(i));
 

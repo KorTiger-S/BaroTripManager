@@ -110,8 +110,13 @@
     </section>
     </div>
 
+    <div class="side">
     <section id="route" class="card route" aria-labelledby="route-title">
-      <h2 id="route-title" class="card-title ico-pin">여행 지도</h2>
+      <div class="route-head">
+        <h2 id="route-title" class="card-title ico-pin">여행 지도</h2>
+        <button type="button" id="map-fold" class="fold" aria-expanded="true" aria-controls="route-body"></button>
+      </div>
+      <div id="route-body">
       <div class="modes" role="group" aria-label="지도 종류">
         <button type="button" data-mode="events">시간별 일정</button>
         <button type="button" data-mode="drive">자동차 경로</button>
@@ -132,7 +137,19 @@
         <a id="directions" target="_blank" rel="noopener">구글 지도에서 길찾기</a>
         <button type="button" id="map-retry">지도 다시 불러오기</button>
       </div>
+      </div>
     </section>
+
+    <!-- 일정 보관소: 아직 날짜를 정하지 않은 가 볼 곳, 먹을 것. '일정에 넣기'로 하루 일정에 옮긴다. -->
+    <section id="ideas" class="panel ideas" aria-labelledby="ideas-title">
+      <details id="idea-box" open>
+        <summary><h2 id="ideas-title" class="card-title ico-idea">일정 보관소</h2><span id="idea-count" class="count-chip"></span><span class="fold"></span></summary>
+        <ul id="idea-list" class="idea-list"></ul>
+        <p id="idea-empty" class="hint">가 보고 싶은 곳, 먹고 싶은 것을 날짜 없이 모아 두세요. 마음이 정해지면 '일정에 넣기'로 원하는 날에 옮깁니다.</p>
+        <button type="button" id="idea-add" class="quiet idea-add">보관소에 추가</button>
+      </details>
+    </section>
+    </div>
     </div>
 
     <div class="extras">
@@ -147,12 +164,6 @@
           </form>
         </details>
       </aside>
-      <section id="ideas" class="panel ideas" aria-labelledby="ideas-title" hidden>
-        <details id="idea-box" open>
-          <summary><h2 id="ideas-title" class="card-title ico-idea">할 만한 것</h2><span class="fold"></span></summary>
-          <div id="idea-list"></div>
-        </details>
-      </section>
       <section class="panel money-card money-only" aria-labelledby="money-card-title">
         <h2 id="money-card-title" class="card-title ico-swap">환율 계산기</h2>
         <button type="button" id="money-open" class="money-preview" aria-haspopup="dialog">

@@ -387,24 +387,21 @@ function renderTodos() {
     }, '삭제'))));
 }
 
+// 일정 보관소: 여행 전체의 후보를 한 목록으로 보인다. 항목은 데이터상 어느 하루에 붙어 있지만 화면에는 날짜 없이 보인다.
 function renderIdeas() {
-  const days = trip.days.map((d, day) => ({ day, ideas: d.items.filter(isIdea) })).filter((d) => d.ideas.length);
-  $('ideas').hidden = !days.length;
-  $('idea-list').replaceChildren(...days.flatMap(({ day, ideas }) => [
-    h('div', { className: 'idea-day' },
-      h('h3', {}, `${day + 1}일차, ${full(dateOf(day))}`),
-      h('button', {
-        type: 'button', className: 'remove', key: `add-idea-${day}`, 'aria-label': `${day + 1}일차에 할 만한 것 추가`,
-        onclick: () => openItem(null, { day, kind: 'idea' }),
-      }, '추가')),
-    h('ul', {}, ...ideas.map((item) => h('li', {},
-      h('h4', {}, item.title),
+  const ideas = trip.days.flatMap((d) => d.items.filter(isIdea));
+  $('idea-count').textContent = ideas.length ? String(ideas.length) : '';
+  $('idea-empty').hidden = ideas.length > 0;
+  $('idea-list').replaceChildren(...ideas.map((item) => h('li', {},
+    h('div', { className: 'idea-main' },
+      h('h3', {}, item.title),
+      item.place ? h('p', { className: 'idea-place ico-pin' }, item.place.length > 60 ? `${item.place.slice(0, 60)}…` : item.place) : null,
       item.note ? h('p', { className: 'note' }, item.note) : null,
-      h('div', { className: 'links' }, ...itemLinks(item), h('button', {
-        type: 'button', key: `plan-${item.id}`, 'aria-label': `${item.title} 일정에 넣기`,
-        onclick: () => openItem(item, { kind: 'see' }),
-      }, '일정에 넣기'))))),
-  ]));
+      h('div', { className: 'links' }, ...itemLinks(item))),
+    h('button', {
+      type: 'button', className: 'place-in', key: `plan-${item.id}`, 'aria-label': `${item.title} 일정에 넣기`,
+      onclick: () => openItem(item, { kind: 'see' }),
+    }, '일정에 넣기'))));
 }
 
 // 접어 둔 상자는 이 기기에서 다음에 열 때도 접혀 있다.
@@ -417,6 +414,25 @@ for (const box of document.querySelectorAll('details[id]')) {
     } catch { /* 기억하지 못할 뿐 접히기는 한다 */ }
   };
 }
+$('idea-add').onclick = () => openItem(null, { kind: 'idea' });
+
+// 지도 접기: 접은 상태는 이 기기에서 기억한다. 펼칠 때 지도를 다시 그린다.
+function foldMap(folded, remember = true) {
+  $('route').classList.toggle('folded', folded);
+  $('route-body').hidden = folded;
+  $('map-fold').setAttribute('aria-expanded', String(!folded));
+  $('map-fold').setAttribute('aria-label', folded ? '지도 펼치기' : '지도 접기');
+  if (remember) {
+    try {
+      if (folded) localStorage.setItem(FOLD + 'route', '1');
+      else localStorage.removeItem(FOLD + 'route');
+    } catch { /* 기억하지 못할 뿐 접히기는 한다 */ }
+  }
+  if (!folded && remember) render();
+}
+try { foldMap(Boolean(localStorage.getItem(FOLD + 'route')), false); } catch { /* 펼친 채로 둔다 */ }
+$('map-fold').onclick = () => foldMap($('map-fold').getAttribute('aria-expanded') === 'true');
+
 // 메뉴: 화면 안의 상자로 옮겨 간다. 주소(#)를 바꾸면 공유 링크가 사라지므로 단추로 둔다.
 for (const go of document.querySelectorAll('[data-go]')) {
   go.onclick = () => {
@@ -424,6 +440,7 @@ for (const go of document.querySelectorAll('[data-go]')) {
     if (to === 'money') return $('money').click();
     if (to === 'top') return scrollTo({ top: 0 });
     if (to === 'todos') $('todo-box').open = true;
+    if (to === 'route' && $('route').classList.contains('folded')) foldMap(false);
     $(to).scrollIntoView({ block: 'start' });
   };
 }
@@ -605,10 +622,11 @@ function openDialog(id, values, { onSave, onDelete, onClose }) {
 
 // kind를 주면 종류를 그것으로 바꿔서 연다.
 function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' } = {}) {
-  const from = item ? trip.days.findIndex((d) => d.items.some((i) => i.id === item.id)) : day;
-  const form = $('item-dialog').querySelector('form');
-  const nameOf = (kind) => (kind === 'idea' ? '할 만한 것' : '일정');
   const placing = as !== 'idea' && item && isIdea(item);
+  // 보관소에서 일정에 넣을 때는 지금 보는 날을 먼저 고른다.
+  const from = item && !placing ? trip.days.findIndex((d) => d.items.some((i) => i.id === item.id)) : day;
+  const form = $('item-dialog').querySelector('form');
+  const nameOf = (kind) => (kind === 'idea' ? '보관소 항목' : '일정');
   $('item-heading').textContent = placing ? '일정에 넣기' : `${nameOf(as)} ${item ? '수정' : '추가'}`;
   form.querySelector('[data-act=delete]').hidden = !item;
   form.elements.day.replaceChildren(...trip.days.map((_, i) => new Option(`${i + 1}일차 ${short(dateOf(i))}`, i)));
@@ -616,9 +634,13 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
   const { time, title, note, place, coords, url, route } = item ?? {
     time: '', title: '', note: '', place: '', coords: '', url: '', route: true,
   };
+  // 보관소 항목에는 날짜와 시간이 없다.
+  const dated = () => { form.elements.day.closest('.row').hidden = form.elements.kind.value === 'idea'; };
+  form.elements.kind.onchange = dated;
   openDialog('item-dialog', { day: from, time, title, kind: as, note, place, coords, url, route }, {
     onClose: closePicker,
     onSave(values) {
+      if (values.kind === 'idea') values.time = '';
       const to = Number(values.day);
       const edited = normalizeItem({ ...item, ...values, route: 'route' in values });
       change((t) => {
@@ -651,6 +673,7 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
     start: known.findLast((k) => k.day === from)?.at,
     known,
   });
+  dated();
 }
 
 // 이 여행에 이미 쓴 장소. 같은 곳을 다시 넣을 때 검색하지 않고 고른다.
