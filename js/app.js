@@ -1342,11 +1342,12 @@ function renderExpenses() {
     login: '이 여행에 참여한 멤버만 지출을 기록할 수 있습니다. 로그인하면 멤버로 참여합니다.',
     member: '이 여행의 멤버만 지출을 기록할 수 있습니다.',
   }[gate] ?? '';
-  $('exp-total').replaceChildren(
+  // replaceChildren은 null도 글자로 넣으므로 빈 칸은 걸러 낸다.
+  $('exp-total').replaceChildren(...[
     h('span', {}, `총 지출 (${cash().unit})`),
     h('b', {}, cashText(result.total)),
     members.length && list.length ? h('span', {}, `멤버 ${members.length}명, 1인 평균 ${cashText(Math.round(result.total / members.length * 10 ** digits()) / 10 ** digits())}`) : null,
-  );
+  ].filter(Boolean));
   $('exp-cats').replaceChildren(...Object.entries(CATS).filter(([k]) => result.byCat[k])
     .map(([k, label]) => h('span', { className: 'chip' }, `${label} ${cashText(result.byCat[k])}`)));
 
