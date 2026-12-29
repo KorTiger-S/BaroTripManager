@@ -88,12 +88,17 @@ function persist() {
 
 // next가 null이면 처음 일정으로 되돌린다.
 function commit(next, { message = '', undo = false, day = selected } = {}) {
+  if (room && readOnly()) {
+    toast('보기 전용 멤버라 고칠 수 없습니다. 여행 주인에게 편집 권한을 부탁해 주세요.');
+    render();
+    return;
+  }
   if (room) {
     const text = describeChange(trip, next);
     selected = day;
     const reverse = room.save(next, text);
     render();
-    if (message) toast(message, undo && reverse ? () => room?.push(reverse, `되돌림: ${text}`) : null);
+    if (message) toast(message, undo && reverse ? () => !readOnly() && room?.push(reverse, `되돌림: ${text}`) : null);
     return;
   }
   const before = { trip, saved, selected };
@@ -1277,14 +1282,117 @@ function showStatus(status, unsent) {
   const back = status === 'live' && roomStatus === 'offline';
   roomStatus = status;
   if (back && mapFailed) reloadMap();
-  document.body.classList.toggle('waiting', status === 'loading');
+  // 멤버 전용 여행을 열 수 없으면 일정 대신 안내를 보인다.
+  const shut = status === 'locked' || status === 'denied';
+  document.body.classList.toggle('waiting', status === 'loading' || shut);
+  $('waiting-login').hidden = status !== 'locked' || !canLogin;
+  $('waiting-msg').textContent = status === 'locked'
+    ? (canLogin
+      ? '멤버만 볼 수 있는 여행입니다. 초대받았다면 Google로 로그인하면 바로 들어갈 수 있습니다.'
+      : '멤버만 볼 수 있는 여행입니다.')
+    : status === 'denied'
+      ? '이 여행에 들어갈 수 없습니다. 여행 주인이 멤버에서 내보냈을 수 있습니다. 여행 주인에게 물어봐 주세요.'
+      : '공유 일정을 불러오는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.';
+  if (shut) document.title = '멤버 전용 여행 - 바로트립';
   $('sync-status').textContent = {
     loading: '',
     live: unsent ? '저장하는 중' : '일행과 함께 고치는 중',
     offline: unsent ? `연결되면 ${unsent}건을 저장합니다` : '오프라인, 마지막으로 받은 일정입니다',
     gone: '',
+    locked: '',
+    denied: '',
   }[status];
 }
+
+/* ---------- 함께하는 사람(멤버) ---------- */
+
+let access = null;
+const ROLE = { owner: '주인', editor: '편집 가능', viewer: '보기 전용' };
+const myRole = () => (access && account() ? access.members[account().uid]?.role ?? null : null);
+function readOnly() {
+  return Boolean(room && access?.locked && myRole() === 'viewer');
+}
+function face(m) {
+  return m.photo
+    ? h('img', { className: 'avatar', src: m.photo, alt: '', referrerPolicy: 'no-referrer' })
+    : h('span', { className: 'avatar initial', 'aria-hidden': 'true' }, (m.name || '?').slice(0, 1));
+}
+// 주인 먼저, 그다음 들어온 순서
+const memberList = () => Object.entries(access?.members ?? {})
+  .map(([uid, m]) => ({ uid, ...m }))
+  .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : (a.at ?? 0) - (b.at ?? 0)));
+
+function renderMembers() {
+  const me = account();
+  const list = room ? memberList() : [];
+  document.body.classList.toggle('readonly', readOnly());
+  // 머리말: 멤버 얼굴
+  const shown = list.slice(0, 4);
+  $('member-faces').hidden = !list.length;
+  $('member-faces').replaceChildren(...shown.map(face),
+    ...(list.length > shown.length ? [h('span', { className: 'more-faces' }, `+${list.length - shown.length}`)] : []));
+  $('member-faces').setAttribute('aria-label', `함께하는 사람 ${list.length}명`);
+  $('room-badge').textContent = access?.locked ? '멤버 전용' : '공유 중';
+  $('room-badge').classList.toggle('ico-lock', Boolean(access?.locked));
+  $('room-note').textContent = access?.locked
+    ? '고친 내용은 멤버 모두에게 바로 보입니다. 로그인한 멤버만 이 여행을 볼 수 있습니다.'
+    : '고친 내용은 초대 링크를 가진 모두에게 바로 보입니다. 링크를 아는 사람은 누구나 고칠 수 있으니 일행에게만 보내세요.';
+  if (!room) return;
+  const owner = access?.owner ?? null;
+  const mine = me && owner === me.uid;
+  $('lock-state').replaceChildren(...(access?.locked
+    ? [h('b', {}, '멤버 전용'), '로그인한 멤버만 볼 수 있습니다. 초대 링크를 받은 사람은 Google로 로그인하면 멤버가 됩니다.']
+    : [h('b', {}, '링크 공개'), '초대 링크를 가진 사람은 로그인하지 않아도 보고 고칠 수 있습니다.']));
+  $('member-list').replaceChildren(...(list.length ? list.map((m) => {
+    const isMe = me?.uid === m.uid;
+    const name = `${m.name || '이름 없음'}${isMe ? ' (나)' : ''}`;
+    const controls = mine && !isMe
+      ? [
+        h('select', {
+          'aria-label': `${m.name} 권한`,
+          onchange: async (e) => {
+            if (!await room?.setRole(m.uid, e.target.value)) toast('권한을 바꾸지 못했습니다. 인터넷 연결을 확인해 주세요.');
+          },
+        }, ...['editor', 'viewer'].map((r) => h('option', { value: r, selected: m.role === r }, ROLE[r]))),
+        h('button', {
+          type: 'button',
+          className: 'kick',
+          onclick: async () => {
+            if (!confirm(`${m.name}님을 이 여행에서 내보낼까요? 내보낸 사람은 초대 링크로 다시 들어올 수 없습니다.`)) return;
+            toast(await room?.removeMember(m.uid) ? `${m.name}님을 내보냈습니다.` : '내보내지 못했습니다. 인터넷 연결을 확인해 주세요.');
+          },
+        }, '내보내기'),
+      ]
+      : [h('span', { className: 'role' }, ROLE[m.role] ?? '')];
+    return h('li', {}, face(m), h('span', { className: 'who' }, name), ...controls);
+  }) : [h('li', { className: 'hint' }, access ? '아직 로그인한 멤버가 없습니다.' : '불러오는 중입니다.')]));
+  // 잠그기: 주인이 없으면 누구나(로그인해서) 맡아 잠글 수 있다.
+  const canLock = canLogin && me && access && (!owner || mine);
+  $('lock-toggle').hidden = !canLock;
+  $('lock-toggle').textContent = access?.locked ? '잠금 풀기(링크 공개로)' : owner ? '멤버 전용으로 잠그기' : '멤버 전용으로 잠그기(내가 주인이 됩니다)';
+  $('lock-toggle').className = `quiet ${access?.locked ? 'ico-unlock' : 'ico-lock'}`;
+  const blocked = Object.keys(access?.blocked ?? {}).length;
+  $('unblock').hidden = !mine || !blocked;
+  $('unblock').textContent = `내보낸 사람 ${blocked}명 다시 받기`;
+  $('members-login').hidden = !canLogin || Boolean(me);
+}
+
+$('lock-toggle').onclick = async () => {
+  if (!room) return;
+  if (access?.locked) {
+    if (!confirm('잠금을 풀까요? 초대 링크를 가진 사람은 로그인하지 않아도 보고 고칠 수 있게 됩니다.')) return;
+    toast(await room.unlock() ? '잠금을 풀었습니다. 이제 링크로 누구나 볼 수 있습니다.' : '잠금을 풀지 못했습니다.');
+    return;
+  }
+  const notJoined = memberList().length <= 1;
+  if (!confirm(`멤버 전용으로 잠글까요?\n\n로그인한 멤버만 볼 수 있게 됩니다. 일행은 초대 링크를 열고 Google로 로그인하면 멤버가 됩니다.${notJoined ? '\n\n아직 다른 멤버가 없습니다. 일행이 로그인하지 않았다면 잠근 뒤에는 로그인해야 볼 수 있습니다.' : ''}\n\n카카오톡 안에서는 구글 로그인이 막혀 있어 일행이 다른 브라우저로 열어야 합니다.`)) return;
+  toast(await room.lock() ? '멤버 전용으로 잠갔습니다.' : '잠그지 못했습니다. 인터넷 연결을 확인해 주세요.');
+};
+$('unblock').onclick = async () => {
+  const ids = Object.keys(access?.blocked ?? {});
+  const results = await Promise.all(ids.map((uid) => room?.unblock(uid)));
+  toast(results.every(Boolean) ? '내보낸 사람이 초대 링크로 다시 들어올 수 있습니다.' : '일부를 처리하지 못했습니다. 다시 해 주세요.');
+};
 
 function joinRoom(id) {
   if (room?.id === id) return;
@@ -1293,7 +1401,13 @@ function joinRoom(id) {
   const mine = cachedRoom()?.id === id || known(id) ? null : saved;
   let first = true;
   document.body.classList.add('in-room');
+  access = null;
   room = openRoom(id, {
+    onAccess(next) {
+      access = next;
+      renderMembers();
+      if (!listing()) render();
+    },
     onStatus(status, unsent) {
       showStatus(status, unsent);
       if (status !== 'gone') return;
@@ -1319,11 +1433,14 @@ function joinRoom(id) {
     },
     onReject: () => toast('저장할 수 없는 내용이라 되돌렸습니다.'),
   });
+  renderMembers();
   if (location.hash !== `#r=${id}` && location.hash !== LIST) history.replaceState(null, '', `${location.pathname}#r=${id}`);
 }
 
 function leaveRoom() {
   room = null;
+  access = null;
+  renderMembers();
   trip = saved ?? normalizeTrip(SEED);
   selected = initialDay();
   document.body.classList.remove('in-room', 'waiting');
@@ -1346,6 +1463,9 @@ $('leave').onclick = () => {
     return;
   }
   const { id } = room;
+  const owner = access?.owner && access.owner === account()?.uid;
+  if (owner && !confirm('이 여행의 주인입니다. 나가도 주인으로 남고, 목록에서만 빠집니다. 나갈까요?')) return;
+  room.quit();
   room.leave();
   dropTrip(id);
   leaveRoom();
@@ -1367,11 +1487,12 @@ $('history').onclick = async () => {
   try {
     const entries = await room.history();
     show(...(entries.length ? entries : [null]).map((entry) => (entry ? h('li', {},
-      h('div', {}, h('time', {}, when.format(entry.at)), h('p', {}, entry.text)),
+      h('div', {}, h('time', {}, when.format(entry.at)), entry.who ? h('span', { className: 'who' }, ` · ${entry.who}`) : '', h('p', {}, entry.text)),
       h('button', {
         type: 'button',
         className: 'remove',
         'aria-label': `${entry.text} 되돌리기`,
+        hidden: readOnly(),
         onclick: () => {
           room?.push(entry.undo, `되돌림: ${entry.text}`.slice(0, 200));
           dialog.close();
@@ -1863,6 +1984,9 @@ async function onCredential({ credential }) {
     const me = await signIn(credential);
     renderAccount();
     renderAccountChip();
+    room?.reconnect();
+    renderMembers();
+    if (roomStatus === 'locked') $('account-dialog').close();
     saveProfile(me).catch(() => {});
     await syncAccount();
     toast(`${me.name || me.email}님, 로그인했습니다. 여행 목록을 계정과 맞췄습니다.`);
@@ -1883,6 +2007,8 @@ $('account-sync-now').onclick = () => { syncAccount(); renderAccount(); };
 $('sign-out').onclick = () => {
   signOut();
   window.google?.accounts?.id?.disableAutoSelect();
+  room?.reconnect();
+  renderMembers();
   renderAccount();
   renderAccountChip();
   renderGsiButton();
@@ -1893,6 +2019,8 @@ $('delete-account').onclick = async () => {
   try {
     await deleteAccount();
     setPendingDrops([]);
+    room?.reconnect();
+    renderMembers();
     renderAccount();
     renderAccountChip();
     renderGsiButton();

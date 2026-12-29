@@ -100,6 +100,8 @@ button { cursor: pointer; }
 .ico-prev { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 6-6 6 6 6%22/%3E%3C/svg%3E"); }
 
 .ico-bag { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%227%22 width=%2216%22 height=%2213%22 rx=%223%22/%3E%3Cpath d=%22M9 7V5a3 3 0 0 1 6 0v2M4 12h16%22/%3E%3C/svg%3E"); }
+.ico-lock { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%2211%22 width=%2216%22 height=%2210%22 rx=%222%22/%3E%3Cpath d=%22M8 11V7a4 4 0 0 1 8 0v4%22/%3E%3C/svg%3E"); }
+.ico-unlock { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%2211%22 width=%2216%22 height=%2210%22 rx=%222%22/%3E%3Cpath d=%22M8 11V7a4 4 0 0 1 7.5-2%22/%3E%3C/svg%3E"); }
 .ico-user { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%228%22 r=%224%22/%3E%3Cpath d=%22M4 21a8 8 0 0 1 16 0%22/%3E%3C/svg%3E"); }
 /* 메뉴: 휴대폰은 아래 탭, 넓은 화면은 왼쪽 */
 .rail {
@@ -789,6 +791,28 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 
 .text-btn { min-height: 32px; padding: 0 4px; background: none; border: 0; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
+/* 함께하는 사람 */
+.sign-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.faces { display: flex; align-items: center; padding-left: 6px; }
+.faces > *, .faces .avatar { width: 28px; height: 28px; margin-left: -6px; border: 2px solid #fff; font-size: .75rem; }
+.faces .more-faces { display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .92); color: #1b2433; font-weight: 700; }
+.members { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.members h3 { display: flex; align-items: center; gap: 8px; font-size: 1.0625rem; }
+.lock-state { margin: 8px 0 12px; padding: 10px 14px; background: var(--tint); border-radius: 12px; font-size: .9375rem; }
+.lock-state b { display: block; }
+.member-list { display: grid; gap: 4px; }
+.member-list li { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.member-list .avatar { width: 36px; height: 36px; font-size: .9375rem; }
+.member-list .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.member-list .role { color: var(--soft); font-size: .875rem; white-space: nowrap; }
+.member-list select { min-height: 40px; padding: 0 8px; font-size: .875rem; }
+.member-list .kick { white-space: nowrap; min-height: 40px; padding: 0 12px; color: var(--danger); background: none; border: 0; font-weight: 600; }
+.member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.member-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.waiting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; }
+.waiting-actions .primary { display: inline-flex; align-items: center; gap: 8px; }
+.readonly :is(#add-item, #empty-add, #edit-trip, #idea-add, #todo-form, #import, .drag-handle) { display: none !important; }
+
 /* 계정 */
 body:not(.can-login) .login-only { display: none !important; }
 .account-chip {
@@ -1080,3 +1104,4 @@ noscript { display: block; padding: 24px var(--pad); }
   body { padding: 0 !important; }
   .sign-face, .marker::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+#history-list .who { color: var(--soft); font-size: .875rem; }

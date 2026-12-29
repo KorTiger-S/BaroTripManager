@@ -1,4 +1,5 @@
 // 전용 링크로 함께 보는 일정. Firebase Realtime Database를 SDK 없이 REST와 EventSource로 쓴다.
+import { account, idToken } from './account.js';
 import { DATABASE_URL } from './config.js';
 import { applyPatch, diffTree, fromTree, invertPatch, toTree } from './tree.js';
 
@@ -17,6 +18,27 @@ function endpoint(id, path = '', params = {}) {
   return url.href;
 }
 
+// 로그인했으면 로그인 토큰을 붙인다. 멤버 전용 여행은 토큰이 있어야 열린다.
+async function authed(id, path = '', params = {}) {
+  let token = null;
+  try { token = await idToken(); } catch { /* 토큰을 새로 받지 못하면 로그인 없이 */ }
+  return endpoint(id, path, token ? { ...params, auth: token } : params);
+}
+
+async function send(id, path, method, body, timeout = 15000) {
+  const res = await fetch(await authed(id, path, { print: 'silent' }), {
+    method, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeout),
+  });
+  return res.ok;
+}
+
+// 멤버 목록에 넣을 내 정보
+export function memberOf(me, role) {
+  const card = { role, name: (me.name || me.email.split('@')[0] || '이름 없음').slice(0, 40), at: { '.sv': 'timestamp' } };
+  if (/^https:\/\//.test(me.photo) && me.photo.length <= 500) card.photo = me.photo;
+  return card;
+}
+
 export function cachedRoom() {
   try {
     const cache = JSON.parse(localStorage.getItem(CACHE));
@@ -31,22 +53,25 @@ function forget() {
 }
 
 // 새 공유 일정을 서버에 만든다. 실패하면 오류를 던진다.
+// 로그인했으면 만든 사람이 주인이 된다.
 export async function createRoom(id, trip) {
   if (!canSync || !ROOM_ID.test(id)) throw new Error('공유 일정을 만들 수 없습니다');
-  const res = await fetch(endpoint(id, '', { print: 'silent' }), {
-    method: 'PUT', body: JSON.stringify({ trip: toTree(trip) }), signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`공유 일정을 만들지 못했습니다 (${res.status})`);
+  const me = account();
+  const room = { trip: toTree(trip) };
+  if (me) room.access = { owner: me.uid, members: { [me.uid]: memberOf(me, 'owner') } };
+  if (!await send(id, '', 'PUT', room)) throw new Error('공유 일정을 만들지 못했습니다');
 }
 
 // 시간순으로 정렬되는 기록 번호
 const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUID().slice(0, 8);
 
-// onTrip(trip): 일정이 바뀔 때마다. onStatus(상태, 보내지 못한 수): loading, live, offline, gone
+// onTrip(trip): 일정이 바뀔 때마다. onStatus(상태, 보내지 못한 수): loading, live, offline, gone,
+// locked(멤버 전용인데 로그인하지 않음), denied(로그인했지만 들어갈 수 없음: 주인이 내보냄)
+// onAccess({ owner, locked, members, blocked }): 멤버 목록이 바뀔 때마다
 // 여행 표지 사진: 일정 옆 images/cover에 둔다(일정 기록에는 남기지 않는다).
 // 받기: 사진 data URL, 없으면 null. 인터넷이 안 되면 예외.
 export async function getCover(id) {
-  const res = await fetch(endpoint(id, '/images/cover'), { signal: AbortSignal.timeout(15000) });
+  const res = await fetch(await authed(id, '/images/cover'), { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error('표지 사진을 받지 못했습니다');
   const data = await res.json();
   return typeof data === 'string' && data.startsWith('data:image/') ? data : null;
@@ -55,24 +80,22 @@ export async function getCover(id) {
 // 올리기(url이 null이면 지우기). 성공하면 true
 export async function putCover(id, url) {
   try {
-    const res = await fetch(endpoint(id, '/images/cover', { print: 'silent' }), {
-      method: url ? 'PUT' : 'DELETE',
-      body: url ? JSON.stringify(url) : undefined,
-      signal: AbortSignal.timeout(30000),
-    });
-    return res.ok;
+    return await send(id, '/images/cover', url ? 'PUT' : 'DELETE', url || undefined, 30000);
   } catch {
     return false;
   }
 }
 
-export function openRoom(id, { onTrip, onStatus, onReject }) {
+export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }) {
   const cache = cachedRoom();
   const mine = cache?.id === id ? cache : null;
   let server = mine?.server ?? null; // 서버에서 마지막으로 받은 트리
   let queue = mine?.queue ?? []; // 아직 확인되지 않은 내 수정. sent면 서버가 받은 것
   let status = server ? 'offline' : 'loading';
   let source = null;
+  let accessSource = null;
+  let access = null; // 멤버 목록. 받기 전에는 null
+  let joining = false;
   let sending = false;
   let closed = false;
   let retryTimer;
@@ -115,11 +138,18 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     flush();
   }
 
-  function connect() {
+  let generation = 0;
+  async function connect() {
     if (closed) return;
+    const mine = ++generation;
+    const url = await authed(id, '/trip');
+    if (closed || mine !== generation) return;
     source?.close();
     lastSeen = Date.now();
-    source = new EventSource(endpoint(id, '/trip'));
+    source = new EventSource(url);
+    // 토큰이 끝나면(한 시간) 새 토큰으로, 권한이 없어지면 왜 그런지 알아본다.
+    source.addEventListener('auth_revoked', () => connect());
+    source.addEventListener('cancel', () => { source.close(); denied(); });
     source.addEventListener('put', (event) => {
       const { path, data } = JSON.parse(event.data);
       receive(path === '/' ? data : applyPatch(server, { [path]: data }));
@@ -131,8 +161,63 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     source.addEventListener('keep-alive', () => { lastSeen = Date.now(); });
     source.addEventListener('error', () => {
       setStatus(server ? 'offline' : 'loading');
-      if (source.readyState === EventSource.CLOSED) retryLater();
+      if (source.readyState === EventSource.CLOSED) denied().then((no) => { if (!no) retryLater(); });
     });
+    watchAccess();
+  }
+
+  // 멤버 목록은 따로 듣는다(작다). 로그인했으면 아직 멤버가 아닐 때 스스로 들어간다.
+  async function watchAccess() {
+    const url = await authed(id, '/access');
+    if (closed) return;
+    accessSource?.close();
+    accessSource = new EventSource(url);
+    const take = (next) => {
+      access = { owner: next?.owner ?? null, locked: Boolean(next?.locked), members: next?.members ?? {}, blocked: next?.blocked ?? {} };
+      onAccess(access);
+      autoJoin();
+    };
+    accessSource.addEventListener('put', (event) => {
+      const { path, data } = JSON.parse(event.data);
+      take(path === '/' ? data : applyPatch(access ?? {}, { [path]: data }));
+    });
+    accessSource.addEventListener('patch', (event) => {
+      const { path, data } = JSON.parse(event.data);
+      take(applyPatch(access ?? {}, Object.fromEntries(Object.entries(data).map(([k, v]) => [`${path}/${k}`, v]))));
+    });
+    accessSource.addEventListener('auth_revoked', () => watchAccess());
+    accessSource.addEventListener('cancel', () => accessSource.close());
+  }
+
+  function autoJoin() {
+    const me = account();
+    if (!me || !access || joining || access.members[me.uid] || access.blocked[me.uid]) return;
+    joining = true;
+    send(id, `/access/members/${me.uid}`, 'PUT', memberOf(me, 'editor')).catch(() => false).finally(() => { joining = false; });
+  }
+
+  // 일정을 읽을 수 없으면 멤버 전용인지 알아본다. 로그인했으면 들어가 보고 다시 잇는다.
+  // 멤버 전용이라 열 수 없으면 true
+  async function denied() {
+    let res;
+    try {
+      res = await fetch(await authed(id, '/trip/start'), { signal: AbortSignal.timeout(15000) });
+    } catch {
+      return false;
+    }
+    if (res.status !== 401 && res.status !== 403) return false;
+    const me = account();
+    if (me && !joining) {
+      joining = true;
+      const ok = await send(id, `/access/members/${me.uid}`, 'PUT', memberOf(me, 'editor')).catch(() => false);
+      joining = false;
+      if (ok && !closed) {
+        connect();
+        return true;
+      }
+    }
+    if (!closed) setStatus(me ? 'denied' : 'locked');
+    return true;
   }
 
   function retryLater() {
@@ -149,9 +234,11 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     for (let entry = unsent()[0]; entry && !closed; [entry] = unsent()) {
       const body = Object.fromEntries(Object.entries(entry.patch).map(([path, v]) => [`trip/${path}`, v]));
       body[`log/${entry.key}`] = { at: { '.sv': 'timestamp' }, text: entry.text, undo: JSON.stringify(entry.undo) };
+      const me = account();
+      if (me) body[`log/${entry.key}`].who = (me.name || me.email.split('@')[0]).slice(0, 40);
       let res;
       try {
-        res = await fetch(endpoint(id, '', { print: 'silent' }), {
+        res = await fetch(await authed(id, '', { print: 'silent' }), {
           method: 'PATCH', body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
         });
       } catch {
@@ -199,7 +286,7 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
   async function loadImage(key) {
     const kept = localStorage.getItem(IMAGE + key);
     if (kept) return kept;
-    const res = await fetch(endpoint(id, `/images/${key}`), { signal: AbortSignal.timeout(20000) });
+    const res = await fetch(await authed(id, `/images/${key}`), { signal: AbortSignal.timeout(20000) });
     const data = res.ok ? await res.json() : null;
     if (typeof data !== 'string' || !data.startsWith('data:image/')) throw new Error('그림을 받지 못했습니다');
     try { if (!closed) localStorage.setItem(IMAGE + key, data); } catch { /* 저장 공간이 없으면 열 때마다 받는다 */ }
@@ -209,6 +296,7 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
   function close() {
     closed = true;
     source?.close();
+    accessSource?.close();
     clearTimeout(retryTimer);
     clearInterval(watch);
     removeEventListener('online', wake);
@@ -237,11 +325,37 @@ export function openRoom(id, { onTrip, onStatus, onReject }) {
     push,
     unsent: () => unsent().length,
     async history() {
-      const res = await fetch(endpoint(id, '/log', { orderBy: '"$key"', limitToLast: 50 }));
+      const res = await fetch(await authed(id, '/log', { orderBy: '"$key"', limitToLast: 50 }));
       if (!res.ok) throw new Error(`기록을 읽지 못했습니다 (${res.status})`);
       return Object.entries(await res.json() ?? {})
         .sort(([a], [b]) => (a < b ? 1 : -1))
-        .map(([key, { at, text, undo }]) => ({ key, at, text, undo: JSON.parse(undo ?? '{}') }));
+        .map(([key, { at, text, undo, who }]) => ({ key, at, text, who: who ?? '', undo: JSON.parse(undo ?? '{}') }));
+    },
+    // 로그인하거나 로그아웃하면 토큰을 바꿔 다시 잇는다.
+    reconnect() {
+      if (closed) return;
+      setStatus(server ? 'offline' : 'loading');
+      connect();
+      flush();
+    },
+    access: () => access,
+    // 주인: 멤버 전용으로 잠그기. 주인이 없으면 잠그는 사람이 주인이 된다.
+    async lock() {
+      const me = account();
+      if (!me || !access) return false;
+      if (access.owner && access.owner !== me.uid) return false;
+      const body = { locked: true };
+      if (!access.owner) Object.assign(body, { owner: me.uid, [`members/${me.uid}`]: memberOf(me, 'owner') });
+      return send(id, '/access', 'PATCH', body).catch(() => false);
+    },
+    unlock: () => send(id, '/access/locked', 'DELETE').catch(() => false),
+    setRole: (uid, role) => send(id, `/access/members/${uid}/role`, 'PUT', role).catch(() => false),
+    removeMember: (uid) => send(id, '/access', 'PATCH', { [`members/${uid}`]: null, [`blocked/${uid}`]: true }).catch(() => false),
+    unblock: (uid) => send(id, `/access/blocked/${uid}`, 'DELETE').catch(() => false),
+    // 공유에서 나갈 때 멤버 목록에서도 빠진다(주인은 남는다).
+    async quit() {
+      const me = account();
+      if (me && access?.members[me.uid] && access.owner !== me.uid) await send(id, `/access/members/${me.uid}`, 'DELETE').catch(() => false);
     },
     image(key) {
       if (!images.has(key)) {

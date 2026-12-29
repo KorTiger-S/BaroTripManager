@@ -1,41 +1,106 @@
-// 데이터베이스 규칙 확인(계정 목록 users/). Firebase 에뮬레이터를 켠 뒤 실행한다.
+// 데이터베이스 규칙 확인. Firebase 에뮬레이터를 켠 뒤 실행한다.
 //   npx firebase-tools emulators:start --only database --project demo-baro
 //   node tools/check-rules.mjs
-// 에뮬레이터는 서명 없는 JWT를 받는다.
+// 에뮬레이터는 서명을 검사하지 않으므로 아무 uid로 로그인한 것처럼 할 수 있다.
+import { readFileSync } from 'node:fs';
+
 const ns = 'demo-baro-default-rtdb';
 const base = 'http://127.0.0.1:9000';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (uid) => `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ sub: uid, user_id: uid, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600, aud: 'demo-baro', iss: 'https://securetoken.google.com/demo-baro', auth_time: Math.floor(Date.now() / 1000) })}.c2ln`;
-const req = async (method, path, body, uid) => {
+const now = () => Math.floor(Date.now() / 1000);
+const jwt = (uid) => `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ sub: uid, user_id: uid, iat: now(), exp: now() + 3600, auth_time: now(), aud: 'demo-baro', iss: 'https://securetoken.google.com/demo-baro' })}.c2ln`;
+async function req(method, path, body, uid) {
   const url = `${base}${path}.json?ns=${ns}${uid ? `&auth=${jwt(uid)}` : ''}`;
   const res = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   return res.status;
-};
-const rules = (await import('node:fs')).readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8');
-console.log('load rules', (await fetch(`${base}/.settings/rules.json?ns=${ns}`, { method: 'PUT', body: rules, headers: { Authorization: 'Bearer owner' } })).status);
+}
+const rules = readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8');
+const loaded = await fetch(`${base}/.settings/rules.json?ns=${ns}`, { method: 'PUT', body: rules, headers: { Authorization: 'Bearer owner' } });
+if (!loaded.ok) throw new Error(`규칙을 올리지 못했습니다: ${await loaded.text()}`);
+await fetch(`${base}/.json?ns=${ns}`, { method: 'PUT', body: 'null', headers: { Authorization: 'Bearer owner' } });
+
 const room = 'r'.repeat(24);
-const trip = { title: '도쿄', start: '2027-02-26', days: 4, at: 5, country: 'JP', place: '도쿄', done: 1, total: 3 };
+const old = 'o'.repeat(24);
+const T = `/trips/${room}`;
+const O = `/trips/${old}`;
+const trip = { start: '2027-02-26', title: '도쿄', days: { 0: { pos: 0 } } };
+const me = (role, name = '사람') => ({ role, name, at: 1 });
+const summary = { title: '도쿄', start: '2027-02-26', days: 4, at: 5, country: 'JP', place: '도쿄', done: 1, total: 3 };
+const ok = 200;
+const no = 401;
 const cases = [
-  ['A writes own trip', 'PUT', `/users/alice/trips/${room}`, trip, 'alice', 200],
-  ['A reads own list', 'GET', '/users/alice/trips', undefined, 'alice', 200],
-  ['A writes profile', 'PUT', '/users/alice/profile', { name: 'Alice', photo: 'https://lh3.googleusercontent.com/a' }, 'alice', 200],
-  ['B reads A', 'GET', '/users/alice', undefined, 'bob', 401],
-  ['B writes A', 'PUT', `/users/alice/trips/${room}`, trip, 'bob', 401],
-  ['no login reads A', 'GET', '/users/alice', undefined, null, 401],
-  ['extra field rejected', 'PUT', `/users/alice/trips/${room}`, { ...trip, secret: 1 }, 'alice', 401],
-  ['short id rejected', 'PUT', '/users/alice/trips/short', trip, 'alice', 401],
-  ['missing title rejected', 'PUT', `/users/alice/trips/${room}`, { start: '2027-01-01', days: 2, at: 1 }, 'alice', 401],
-  ['bad date rejected', 'PUT', `/users/alice/trips/${room}`, { ...trip, start: '2027/01/01' }, 'alice', 401],
-  ['other node rejected', 'PUT', '/users/alice/notes', { a: 1 }, 'alice', 401],
-  ['A deletes trip', 'DELETE', `/users/alice/trips/${room}`, undefined, 'alice', 200],
-  ['A deletes self', 'DELETE', '/users/alice', undefined, 'alice', 200],
-  ['root read denied', 'GET', '/users', undefined, 'alice', 401],
-  ['trips still link-readable', 'GET', `/trips/${room}`, undefined, null, 200],
+  // 계정 목록
+  ['A writes own list', 'PUT', `/users/alice/trips/${room}`, summary, 'alice', ok],
+  ['A writes profile', 'PUT', '/users/alice/profile', { name: 'Alice', photo: 'https://lh3.googleusercontent.com/a' }, 'alice', ok],
+  ['B reads A list', 'GET', '/users/alice', undefined, 'bob', no],
+  ['B writes A list', 'PUT', `/users/alice/trips/${room}`, summary, 'bob', no],
+  ['no login reads A list', 'GET', '/users/alice', undefined, null, no],
+  ['extra field rejected', 'PUT', `/users/alice/trips/${room}`, { ...summary, secret: 1 }, 'alice', no],
+  ['short id rejected', 'PUT', '/users/alice/trips/short', summary, 'alice', no],
+  ['bad date rejected', 'PUT', `/users/alice/trips/${room}`, { ...summary, start: '2027/01/01' }, 'alice', no],
+  ['other node rejected', 'PUT', '/users/alice/notes', { a: 1 }, 'alice', no],
+  ['nobody lists users', 'GET', '/users', undefined, 'alice', no],
+  // 예전 방식: 로그인 없이 만든 여행은 링크로 열고 고친다
+  ['old trip made without login', 'PUT', O, { trip }, null, ok],
+  ['old trip readable by link', 'GET', O, undefined, null, ok],
+  ['old trip editable by link', 'PATCH', O, { 'trip/title': '오사카', [`log/k1`]: { at: 1, text: '이름' } }, null, ok],
+  ['cover by link', 'PUT', `${O}/images/cover`, 'data:image/jpeg;base64,AAAA', null, ok],
+  ['cannot delete trip', 'DELETE', `${O}/trip`, undefined, null, no],
+  ['cannot overwrite room', 'PUT', O, { trip }, null, no],
+  ['stranger cannot fake owner at create', 'PUT', `/trips/${'x'.repeat(24)}`, { trip, access: { owner: 'alice', members: { alice: me('owner') } } }, 'bob', no],
+  ['cannot create locked', 'PUT', `/trips/${'y'.repeat(24)}`, { trip, access: { owner: 'alice', locked: true, members: { alice: me('owner') } } }, 'alice', no],
+  // 로그인한 사람이 만든 여행: 만든 사람이 주인
+  ['A creates trip as owner', 'PUT', T, { trip, access: { owner: 'alice', members: { alice: me('owner', 'Alice') } } }, 'alice', ok],
+  ['B joins as editor', 'PUT', `${T}/access/members/bob`, me('editor', 'Bob'), 'bob', ok],
+  ['C cannot join as owner', 'PUT', `${T}/access/members/carol`, me('owner'), 'carol', no],
+  ['C cannot join as viewer-bypass other uid', 'PUT', `${T}/access/members/dave`, me('editor'), 'carol', no],
+  ['B cannot claim owner', 'PUT', `${T}/access/owner`, 'bob', 'bob', no],
+  ['B cannot lock', 'PUT', `${T}/access/locked`, true, 'bob', no],
+  ['B cannot promote self', 'PUT', `${T}/access/members/bob/role`, 'owner', 'bob', no],
+  ['B updates own name', 'PATCH', `${T}/access/members/bob`, { name: 'Bobby' }, 'bob', ok],
+  ['A locks', 'PUT', `${T}/access/locked`, true, 'alice', ok],
+  // 잠긴 여행
+  ['locked: no login cannot read', 'GET', T, undefined, null, no],
+  ['locked: stranger cannot read', 'GET', `${T}/trip`, undefined, 'eve', no],
+  ['locked: member reads', 'GET', `${T}/trip`, undefined, 'bob', ok],
+  ['locked: no login cannot edit', 'PATCH', T, { 'trip/title': 'x' }, null, no],
+  ['locked: stranger cannot edit', 'PATCH', T, { 'trip/title': 'x' }, 'eve', no],
+  ['locked: no login cannot change cover', 'PUT', `${T}/images/cover`, 'data:image/jpeg;base64,AAAA', null, no],
+  ['locked: editor edits', 'PATCH', T, { 'trip/title': '도쿄 2', 'log/k2': { at: 2, text: '이름', who: 'Bob' } }, 'bob', ok],
+  ['locked: stranger with link joins as editor', 'PUT', `${T}/access/members/eve`, me('editor', 'Eve'), 'eve', ok],
+  ['locked: new member reads', 'GET', `${T}/trip`, undefined, 'eve', ok],
+  ['owner makes B viewer', 'PUT', `${T}/access/members/bob/role`, 'viewer', 'alice', ok],
+  ['viewer reads', 'GET', `${T}/trip`, undefined, 'bob', ok],
+  ['viewer cannot edit', 'PATCH', T, { 'trip/title': 'x' }, 'bob', no],
+  ['viewer cannot write log', 'PUT', `${T}/log/k3`, { at: 3, text: 'x' }, 'bob', no],
+  ['viewer cannot change cover', 'PUT', `${T}/images/cover`, 'data:image/jpeg;base64,AAAA', 'bob', no],
+  ['viewer cannot make self editor', 'PUT', `${T}/access/members/bob/role`, 'editor', 'bob', no],
+  ['viewer cannot rejoin as editor', 'PUT', `${T}/access/members/bob`, me('editor'), 'bob', no],
+  ['editor cannot change others', 'PUT', `${T}/access/members/bob/role`, 'editor', 'eve', no],
+  ['editor cannot remove others', 'DELETE', `${T}/access/members/bob`, undefined, 'eve', no],
+  ['owner cannot make others owner', 'PUT', `${T}/access/members/bob/role`, 'owner', 'alice', no],
+  ['owner removes and blocks E', 'PATCH', `${T}/access`, { 'members/eve': null, 'blocked/eve': true }, 'alice', ok],
+  ['removed cannot read', 'GET', `${T}/trip`, undefined, 'eve', no],
+  ['removed cannot rejoin', 'PUT', `${T}/access/members/eve`, me('editor'), 'eve', no],
+  ['removed cannot unblock self', 'DELETE', `${T}/access/blocked/eve`, undefined, 'eve', no],
+  ['member leaves', 'DELETE', `${T}/access/members/bob`, undefined, 'bob', ok],
+  ['owner cannot leave', 'DELETE', `${T}/access/members/alice`, undefined, 'alice', no],
+  ['bad member field', 'PUT', `${T}/access/members/zed`, { ...me('editor'), x: 1 }, 'zed', no],
+  ['bad photo url', 'PUT', `${T}/access/members/zed`, { ...me('editor'), photo: 'javascript:x' }, 'zed', no],
+  ['owner unlocks', 'DELETE', `${T}/access/locked`, undefined, 'alice', ok],
+  ['unlocked again: link reads', 'GET', `${T}/trip`, undefined, null, ok],
+  // 예전 여행을 로그인한 사람이 맡아서 잠그기
+  ['A joins old trip', 'PUT', `${O}/access/members/alice`, me('editor'), 'alice', ok],
+  ['B claims old trip and locks', 'PATCH', `${O}/access`, { owner: 'bob', locked: true, 'members/bob': me('owner', 'Bob') }, 'bob', ok],
+  ['A cannot claim after B', 'PATCH', `${O}/access`, { owner: 'alice', 'members/alice/role': 'owner' }, 'alice', no],
+  ['A (member) still reads', 'GET', `${O}/trip`, undefined, 'alice', ok],
+  ['claimed: no login cannot read', 'GET', O, undefined, null, no],
 ];
 let bad = 0;
-for (const [name, m, path, body, uid, want] of cases) {
-  const got = await req(m, path, body, uid);
-  if (got !== want) bad++;
+for (const [name, method, path, body, uid, want] of cases) {
+  const got = await req(method, path, body, uid);
+  if (got !== want) bad += 1;
   console.log(got === want ? 'ok  ' : 'FAIL', name, got);
 }
-console.log(bad ? `${bad} failed` : 'all passed');
+console.log(bad ? `${bad}개 실패` : `${cases.length}개 모두 통과`);
+process.exitCode = bad ? 1 : 0;
