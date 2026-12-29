@@ -339,11 +339,13 @@ main {
 }
 .card, .panel, .empty { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); }
 .card { padding: 20px; }
+.day-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .extras { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 860px) {
-  main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+  main { gap: 20px; }
+  .day-pair { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
   .route { position: sticky; top: 84px; }
-  .extras { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 20px; }
+  .extras { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 20px; }
   .ideas { grid-column: 1 / -1; order: 5; }
 }
 .card-title { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; font-weight: 700; --ico-color: var(--sign); }
