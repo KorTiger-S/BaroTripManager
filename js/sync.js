@@ -77,6 +77,14 @@ export async function getCover(id) {
   return typeof data === 'string' && data.startsWith('data:image/') ? data : null;
 }
 
+// 멤버 목록(카드 얼굴용). 읽을 수 없으면(멤버 전용이고 내가 멤버가 아님) null
+export async function getMembers(id) {
+  const res = await fetch(await authed(id, '/access/members'), { signal: AbortSignal.timeout(15000) });
+  if (res.status === 401 || res.status === 403) return null;
+  if (!res.ok) throw new Error('멤버 목록을 받지 못했습니다');
+  return res.json();
+}
+
 // 올리기(url이 null이면 지우기). 성공하면 true
 export async function putCover(id, url) {
   try {

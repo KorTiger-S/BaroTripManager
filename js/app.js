@@ -16,13 +16,13 @@ import {
 } from './country.js';
 import { describeChange } from './tree.js';
 import {
-  ROOM_ID, cachedRoom, canSync, createRoom, getCover, openRoom, putCover,
+  ROOM_ID, cachedRoom, canSync, createRoom, getCover, getMembers, openRoom, putCover,
 } from './sync.js';
 import {
   account, AuthError, canLogin, clientId, cloudList, deleteAccount, dropCloud, inAppBrowser, putCloud,
   saveProfile, setSyncedIds, signIn, signOut, syncedIds,
 } from './account.js';
-import { coverPhoto, coverSynced, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
+import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import {
   arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
@@ -1369,7 +1369,7 @@ function renderMembers() {
   // 잠그기: 주인이 없으면 누구나(로그인해서) 맡아 잠글 수 있다.
   const canLock = canLogin && me && access && (!owner || mine);
   $('lock-toggle').hidden = !canLock;
-  $('lock-toggle').textContent = access?.locked ? '잠금 풀기(링크 공개로)' : owner ? '멤버 전용으로 잠그기' : '멤버 전용으로 잠그기(내가 주인이 됩니다)';
+  $('lock-toggle').textContent = access?.locked ? '잠금 풀기' : '멤버 전용으로 잠그기';
   $('lock-toggle').className = `quiet ${access?.locked ? 'ico-unlock' : 'ico-lock'}`;
   const blocked = Object.keys(access?.blocked ?? {}).length;
   $('unblock').hidden = !mine || !blocked;
@@ -1380,12 +1380,13 @@ function renderMembers() {
 $('lock-toggle').onclick = async () => {
   if (!room) return;
   if (access?.locked) {
-    if (!confirm('잠금을 풀까요? 초대 링크를 가진 사람은 로그인하지 않아도 보고 고칠 수 있게 됩니다.')) return;
+    if (!confirm('잠금을 풀까요? 링크 공개로 바뀌어 초대 링크를 가진 사람은 로그인하지 않아도 보고 고칠 수 있게 됩니다.')) return;
     toast(await room.unlock() ? '잠금을 풀었습니다. 이제 링크로 누구나 볼 수 있습니다.' : '잠금을 풀지 못했습니다.');
     return;
   }
   const notJoined = memberList().length <= 1;
-  if (!confirm(`멤버 전용으로 잠글까요?\n\n로그인한 멤버만 볼 수 있게 됩니다. 일행은 초대 링크를 열고 Google로 로그인하면 멤버가 됩니다.${notJoined ? '\n\n아직 다른 멤버가 없습니다. 일행이 로그인하지 않았다면 잠근 뒤에는 로그인해야 볼 수 있습니다.' : ''}\n\n카카오톡 안에서는 구글 로그인이 막혀 있어 일행이 다른 브라우저로 열어야 합니다.`)) return;
+  const claim = access?.owner ? '' : '\n\n잠그면 내가 이 여행의 주인이 되어 멤버의 권한을 정할 수 있습니다.';
+  if (!confirm(`멤버 전용으로 잠글까요?${claim}\n\n로그인한 멤버만 볼 수 있게 됩니다. 일행은 초대 링크를 열고 Google로 로그인하면 멤버가 됩니다.${notJoined ? '\n\n아직 다른 멤버가 없습니다. 일행이 로그인하지 않았다면 잠근 뒤에는 로그인해야 볼 수 있습니다.' : ''}\n\n카카오톡 안에서는 구글 로그인이 막혀 있어 일행이 다른 브라우저로 열어야 합니다.`)) return;
   toast(await room.lock() ? '멤버 전용으로 잠갔습니다.' : '잠그지 못했습니다. 인터넷 연결을 확인해 주세요.');
 };
 $('unblock').onclick = async () => {
@@ -1405,6 +1406,7 @@ function joinRoom(id) {
   room = openRoom(id, {
     onAccess(next) {
       access = next;
+      setCardFaces(id, next.members);
       renderMembers();
       if (!listing()) render();
     },
@@ -1545,7 +1547,8 @@ function tripCard(t) {
   return h('li', { className: `trip-card${t.current ? ' current' : ''}${t.past ? ' past' : ''}` },
     h('div', { className: 'cover' },
       h('img', { src: photo ?? `icons/covers/${coverOf(t.country ?? country.code, `${t.title} ${t.place ?? ''}`)}.svg`, alt: '', loading: 'lazy' }),
-      h('span', { className: `cover-badge ${t.local ? 'ico-device' : 'ico-send'}` }, kind)),
+      h('span', { className: `cover-badge ${t.local ? 'ico-device' : 'ico-send'}` }, kind),
+      cardFacesOf(t)),
     h('div', { className: 'card-body' },
       h('h2', {},
         h('button', { type: 'button', className: 'open', onclick: t.onOpen, 'aria-current': t.current ? 'page' : 'false' }, t.title),
@@ -1558,6 +1561,16 @@ function tripCard(t) {
     t.current ? h('span', { className: 'now-badge' }, '지금 보는 중') : null,
     h('span', { className: 'chev ico-next', 'aria-hidden': 'true' }),
     more);
+}
+
+// 카드 표지 위 멤버 얼굴(로그인한 멤버가 있을 때만)
+function cardFacesOf(t) {
+  const faces = t.local ? null : cardFaces(t.id);
+  if (!faces?.list.length) return null;
+  const more = faces.total - faces.list.length;
+  return h('div', { className: 'faces card-faces', 'aria-label': `함께하는 사람 ${faces.total}명`, role: 'img' },
+    ...faces.list.map((m) => face({ name: m.n, photo: m.p })),
+    more > 0 ? h('span', { className: 'more-faces' }, `+${more}`) : null);
 }
 
 // 다른 일정으로 옮기기 전에, 지금 공유 일정에 아직 보내지 못한 수정이 있으면 막는다.
@@ -1616,6 +1629,24 @@ async function clearCover(t, photo) {
 
 // 공유 일정의 표지를 서버에서 받아 온다. 한 일정은 10분에 한 번만 묻는다.
 const coverChecked = new Map();
+// 카드 얼굴: 여행마다 10분에 한 번 서버의 멤버 목록을 받는다.
+const facesChecked = new Map();
+async function refreshFaces(ids) {
+  const due = ids.filter((id) => Date.now() - (facesChecked.get(id) ?? 0) > 600000);
+  if (!due.length) return;
+  let changed = false;
+  await Promise.all(due.map(async (id) => {
+    facesChecked.set(id, Date.now());
+    let members;
+    try { members = await getMembers(id); } catch { facesChecked.delete(id); return; }
+    if (members === null) return; // 멤버 전용이라 볼 수 없으면 알던 얼굴을 그대로 둔다
+    const before = JSON.stringify(cardFaces(id));
+    setCardFaces(id, members);
+    if (JSON.stringify(cardFaces(id)) !== before) changed = true;
+  }));
+  if (changed && listing()) renderList();
+}
+
 async function refreshCovers(ids) {
   const due = ids.filter((id) => Date.now() - (coverChecked.get(id) ?? 0) > 600000);
   if (!due.length) return;
@@ -1718,7 +1749,10 @@ function renderList() {
     }, String(n + 1))),
     h('button', { type: 'button', className: 'ico-next', 'aria-label': '다음 쪽', disabled: listView.page === pages, onclick: () => go(listView.page + 1) }),
   ]));
-  if (canSync) refreshCovers(list.map((t) => t.id));
+  if (canSync) {
+    refreshCovers(list.map((t) => t.id));
+    refreshFaces(list.filter((t) => !t.local).map((t) => t.id));
+  }
   // 공유 일정이 없을 때는 무엇을 하면 되는지와 단추 하나만 보인다.
   $('list-empty').hidden = !none || !canSync;
   $('new-trip').hidden = !canSync;

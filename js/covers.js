@@ -56,3 +56,23 @@ export function markCoverSynced(id, on = true) {
     else localStorage.removeItem(SYNCED + id);
   } catch { /* 다음에 다시 맞춘다 */ }
 }
+
+// 여행 카드에 보일 멤버 얼굴. 이 기기에 두고, 목록을 볼 때 가끔 서버에서 새로 받는다.
+const FACES = 'baro-trip:faces:';
+export function cardFaces(id) {
+  try {
+    const v = JSON.parse(localStorage.getItem(FACES + id));
+    return v && Array.isArray(v.list) ? v : null;
+  } catch { return null; }
+}
+// members: 서버의 access/members 그대로({ uid: { role, name, photo, at } }) 또는 null
+export function setCardFaces(id, members) {
+  const all = Object.values(members ?? {})
+    .filter((m) => m && typeof m.name === 'string')
+    .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : (a.at ?? 0) - (b.at ?? 0)));
+  const v = { list: all.slice(0, 4).map((m) => ({ n: m.name.slice(0, 40), p: /^https:\/\//.test(m.photo ?? '') ? m.photo : '' })), total: all.length };
+  try {
+    if (all.length) localStorage.setItem(FACES + id, JSON.stringify(v));
+    else localStorage.removeItem(FACES + id);
+  } catch { /* 얼굴은 다음에 */ }
+}
