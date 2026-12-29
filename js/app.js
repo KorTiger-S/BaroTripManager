@@ -23,7 +23,7 @@ import {
   saveProfile, setSyncedIds, signIn, signOut, syncedIds,
 } from './account.js';
 import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
-import { CATS, MAX_PEOPLE, settle, wonOf } from './expenses.js';
+import { CATS, digitsOf, settle } from './expenses.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import {
   arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
@@ -88,8 +88,9 @@ function persist() {
 }
 
 // next가 null이면 처음 일정으로 되돌린다.
-function commit(next, { message = '', undo = false, day = selected } = {}) {
-  if (room && readOnly()) {
+// money: 경비 기록. 보기 전용 멤버도 경비는 적을 수 있다(서버가 멤버인지 확인한다).
+function commit(next, { message = '', undo = false, day = selected, money = false } = {}) {
+  if (room && readOnly() && !money) {
     toast('보기 전용 멤버라 고칠 수 없습니다. 여행 주인에게 편집 권한을 부탁해 주세요.');
     render();
     return;
@@ -1243,12 +1244,14 @@ $('export').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(href), 10000);
 };
 
+// 공유 일정에서 일정을 통째로 바꿀 때 경비는 그대로 둔다(경비는 멤버만 고칠 수 있다).
+const keepMoney = (next) => (room ? { ...next, people: trip.people, expenses: trip.expenses } : next);
 $('import').onclick = () => $('import-file').click();
 $('import-file').onchange = async ({ target }) => {
   const [file] = target.files;
   if (!file) return;
   try {
-    commit(normalizeTrip(JSON.parse(await file.text())), { message: '파일에서 일정을 불러왔습니다.', undo: true, day: 0 });
+    commit(keepMoney(normalizeTrip(JSON.parse(await file.text()))), { message: '파일에서 일정을 불러왔습니다.', undo: true, day: 0 });
   } catch {
     toast('이 파일에서는 일정을 읽을 수 없습니다. 바로트립에서 저장한 JSON 파일인지 확인해 주세요.');
   }
@@ -1268,7 +1271,7 @@ async function receiveShared() {
     toast('공유 링크가 깨져서 열 수 없습니다. 링크를 다시 받아 주세요.');
     return;
   }
-  const accept = () => commit(incoming, { message: '공유받은 일정을 불러왔습니다.', undo: true, day: 0 });
+  const accept = () => commit(keepMoney(incoming), { message: '공유받은 일정을 불러왔습니다.', undo: true, day: 0 });
   if (!room && (!saved || sameTrip(saved, incoming))) {
     accept();
     return;
@@ -1281,90 +1284,103 @@ async function receiveShared() {
 
 /* ---------- 여행 경비 ---------- */
 
-const won = (n) => `₩${formatNumber(Math.round(n))}`;
-// 외화 금액: 소수가 있으면 둘째 자리까지
-const curOf = (code) => COUNTRIES.find((c) => c.currency === code) ?? null;
-function money1(amount, cur) {
-  if (cur === 'KRW') return won(amount);
-  const c = curOf(cur);
-  const text = formatNumber(amount, Number.isInteger(amount) ? 0 : 2);
-  return c ? `${c.symbol}${text}` : `${text} ${cur}`;
-}
-const people = () => trip.people ?? [];
-const personOf = (id) => people().find((p) => p.id === id) ?? null;
-// 사람 얼굴: 로그인한 멤버로 불러온 사람은 멤버 사진을 쓴다.
-const personFace = (p) => face(access?.members?.[p.id] ?? { name: p.name });
+// 금액은 여행하는 나라의 돈(현지 통화) 그대로 적고 나눈다. 환율은 따지지 않는다.
+const cash = () => countryOf(trip);
+const digits = () => digitsOf(cash().currency);
+const cashText = (n) => `${cash().symbol}${formatNumber(n, Number.isInteger(n) ? 0 : digits())}`;
 
-// 지금 이 기기가 아는 1단위당 원. 직접 적은 환율이 먼저.
-function rateNow(cur) {
-  if (cur === 'KRW') return 1;
-  const c = curOf(cur);
-  const mine = myRate(cur);
-  if (mine && c) return mine / c.per;
-  return cachedRate(cur)?.rate ?? null;
+// 경비는 공유 일정에서 로그인한 멤버만 적는다. null이면 적을 수 있고, 아니면 그 까닭.
+function expenseGate() {
+  if (!room) return 'solo';
+  if (!account()) return 'login';
+  if (!access?.members?.[account().uid]) return 'member';
+  return null;
 }
+
+// 정산에 넣을 사람: 지금 멤버와, 지출에 이름이 남아 있는 사람(나간 멤버). 이름은 멤버 목록, 없으면 저장해 둔 이름.
+function people() {
+  const list = memberList().map((m) => ({ id: m.uid, name: m.name || '이름 없음' }));
+  const known = new Set(list.map((p) => p.id));
+  for (const id of (trip.expenses ?? []).flatMap((e) => [e.payer, ...e.split])) {
+    if (known.has(id)) continue;
+    known.add(id);
+    list.push({ id, name: trip.people?.find((p) => p.id === id)?.name ?? '나간 멤버', left: true });
+  }
+  return list;
+}
+const personFace = (p) => face(access?.members?.[p.id] ?? { name: p.name });
 
 function renderExpenses() {
   const list = trip.expenses ?? [];
   const all = people();
-  const result = settle(all, list);
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const members = all.filter((p) => !p.left);
+  const result = settle(all, list, digits());
+  const gate = expenseGate();
   $('exp-count').textContent = list.length ? `${list.length}건` : '';
   $('exp-empty').hidden = list.length > 0;
+  $('exp-add').hidden = Boolean(gate);
+  $('exp-login').hidden = gate !== 'login';
+  $('exp-gate').textContent = {
+    solo: '경비는 일행과 함께 보는 공유 일정에서, 로그인한 멤버끼리 기록합니다.',
+    login: '이 여행에 참여한 멤버만 지출을 기록할 수 있습니다. 로그인하면 멤버로 참여합니다.',
+    member: '이 여행의 멤버만 지출을 기록할 수 있습니다.',
+  }[gate] ?? '';
   $('exp-total').replaceChildren(
-    h('span', {}, '총 지출'),
-    h('b', {}, won(result.total)),
-    all.length && list.length ? h('span', {}, `${all.length}명, 1인 평균 ${won(result.total / all.length)}`) : null,
+    h('span', {}, `총 지출 (${cash().unit})`),
+    h('b', {}, cashText(result.total)),
+    members.length && list.length ? h('span', {}, `멤버 ${members.length}명, 1인 평균 ${cashText(Math.round(result.total / members.length * 10 ** digits()) / 10 ** digits())}`) : null,
   );
   $('exp-cats').replaceChildren(...Object.entries(CATS).filter(([k]) => result.byCat[k])
-    .map(([k, label]) => h('span', { className: 'chip' }, `${label} ${won(result.byCat[k])}`)));
+    .map(([k, label]) => h('span', { className: 'chip' }, `${label} ${cashText(result.byCat[k])}`)));
 
   // 정산
   const settleBox = [];
-  if (!all.length) {
-    settleBox.push(h('p', { className: 'hint' }, '함께 쓰는 사람을 정하면 누가 누구에게 얼마를 보내면 되는지 계산해 드립니다.'));
-  } else if (list.length) {
+  if (list.length && all.length) {
+    const shown = result.people.filter((r) => r.paid || r.share || !byId.get(r.id).left);
     settleBox.push(h('h3', {}, '사람별'),
-      h('ul', { className: 'exp-people' }, ...result.people.map((r) => h('li', {},
+      h('ul', { className: 'exp-people' }, ...shown.map((r) => h('li', {},
         personFace(r),
-        h('span', { className: 'who' }, r.name, h('small', {}, `낸 돈 ${won(r.paid)} · 쓴 몫 ${won(r.share)}`)),
+        h('span', { className: 'who' }, r.name, h('small', {}, `낸 돈 ${cashText(r.paid)} · 쓴 몫 ${cashText(r.share)}`)),
         h('span', { className: `bal ${r.balance > 0 ? 'plus' : r.balance < 0 ? 'minus' : ''}` },
-          r.balance > 0 ? `${won(r.balance)} 받기` : r.balance < 0 ? `${won(-r.balance)} 보내기` : '정산 끝')))));
+          r.balance > 0 ? `${cashText(r.balance)} 받기` : r.balance < 0 ? `${cashText(-r.balance)} 보내기` : '정산 끝')))));
     settleBox.push(h('h3', {}, '이렇게 보내면 끝'));
     settleBox.push(result.transfers.length
       ? h('ul', { className: 'exp-transfers' }, ...result.transfers.map((t) => h('li', {},
-        h('span', {}, `${personOf(t.from)?.name} → ${personOf(t.to)?.name}`), h('b', {}, won(t.amount)))))
+        h('span', {}, `${byId.get(t.from)?.name} → ${byId.get(t.to)?.name}`), h('b', {}, cashText(t.amount)))))
       : h('p', { className: 'hint' }, '보낼 돈이 없습니다.'));
-    if (result.unknown) settleBox.push(h('p', { className: 'hint' }, `낸 사람이 목록에서 빠진 지출 ${won(result.unknown)}은 정산에서 뺐습니다.`));
     if (result.transfers.length) {
-      settleBox.push(h('button', { type: 'button', className: 'quiet copy ico-share', onclick: () => shareSettle(result) }, '정산 결과 보내기'));
+      settleBox.push(h('button', { type: 'button', className: 'quiet copy ico-share', onclick: () => shareSettle(result, byId, members.length) }, '정산 결과 보내기'));
     }
   }
   $('exp-settle').replaceChildren(...settleBox);
 
-  // 지출 목록: 날짜별(날짜 없는 것 먼저), 같은 날은 적은 순서
+  // 지출 목록: 날짜별(날짜 없는 것 먼저), 같은 날은 적은 순서. 멤버만 눌러서 고친다.
   const dates = [...new Set(list.map((e) => e.date))].sort();
   $('exp-list').replaceChildren(...dates.flatMap((date) => {
     const day = list.filter((e) => e.date === date);
     const index = trip.days.findIndex((_, i) => dateOf(i) === date);
     const label = !date ? '날짜 없음' : index >= 0 ? `${index + 1}일차 ${short(date)}(${weekday(date)})` : `${short(date)}(${weekday(date)})`;
     return [
-      h('li', { className: 'exp-day' }, h('span', {}, label), h('span', {}, won(day.reduce((sum, e) => sum + wonOf(e), 0)))),
+      h('li', { className: 'exp-day' }, h('span', {}, label), h('span', {}, cashText(day.reduce((sum, e) => sum + e.amount, 0)))),
       ...day.map((e) => {
-        const payer = personOf(e.payer)?.name ?? '알 수 없음';
-        const count = e.split.filter((id) => personOf(id)).length || all.length;
-        return h('li', { className: 'exp-item' }, h('button', { type: 'button', onclick: () => openExpense(e) },
+        const count = e.split.filter((id) => byId.has(id)).length || members.length;
+        const body = [
           h('span', { className: 'cat' }, CATS[e.cat]),
-          h('span', { className: 'what' }, h('b', {}, e.title), h('small', {}, `${payer} 냄${count ? ` · ${count}명이 나눔` : ''}`)),
-          h('span', { className: 'won' }, e.cur === 'KRW' ? won(e.amount) : money1(e.amount, e.cur),
-            e.cur === 'KRW' ? null : h('small', {}, won(wonOf(e))))));
+          h('span', { className: 'what' }, h('b', {}, e.title), h('small', {}, `${byId.get(e.payer)?.name ?? '알 수 없음'} 냄${count ? ` · ${count}명이 나눔` : ''}`)),
+          h('span', { className: 'won' }, cashText(e.amount)),
+        ];
+        return h('li', { className: 'exp-item' }, gate
+          ? h('div', { className: 'row-view' }, ...body)
+          : h('button', { type: 'button', onclick: () => openExpense(e) }, ...body));
       }),
     ];
   }));
 }
 
-async function shareSettle(result) {
-  const lines = [`[${trip.title}] 여행 경비 정산`, `총 ${won(result.total)} (${people().length}명, 1인 평균 ${won(result.total / people().length)})`, '',
-    ...result.transfers.map((t) => `${personOf(t.from)?.name} → ${personOf(t.to)?.name}: ${won(t.amount)}`)];
+async function shareSettle(result, byId, count) {
+  const lines = [`[${trip.title}] 여행 경비 정산`, `총 ${cashText(result.total)} (멤버 ${count}명)`, '',
+    ...result.transfers.map((t) => `${byId.get(t.from)?.name} → ${byId.get(t.to)?.name}: ${cashText(t.amount)}`)];
   const text = lines.join('\n');
   try {
     if (navigator.share && coarse.matches) await navigator.share({ text });
@@ -1379,160 +1395,76 @@ async function shareSettle(result) {
 const coarse = matchMedia('(pointer: coarse)');
 
 function openExpense(e = null) {
-  if (!people().length) {
-    openPeople(() => people().length && openExpense());
-    return;
-  }
+  if (expenseGate()) { renderExpenses(); return; }
   const form = $('expense-dialog').querySelector('form');
-  const c = countryOf(trip);
-  const curs = [...new Set([c.currency, 'KRW', e?.cur].filter(Boolean))];
+  const c = cash();
+  const me = account().uid;
+  // 고를 수 있는 사람: 지금 멤버, 고치는 지출에 남아 있는 나간 멤버
+  const all = people().filter((p) => !p.left || (e && (e.payer === p.id || e.split.includes(p.id))));
   $('expense-heading').textContent = e ? '지출 수정' : '지출 추가';
   form.querySelector('[data-act=delete]').hidden = !e;
-  form.elements.cur.replaceChildren(...curs.map((code) => new Option(code === 'KRW' ? '원(₩)' : `${curOf(code)?.unit ?? code}(${curOf(code)?.symbol ?? code})`, code)));
-  form.elements.cur.closest('label').hidden = curs.length < 2;
+  $('expense-symbol').textContent = c.symbol;
+  $('expense-unit').textContent = c.unit;
   const today = nowIn(zone()).date;
   const dates = trip.days.map((_, i) => dateOf(i));
   form.elements.date.replaceChildren(new Option('날짜 없음', ''),
     ...dates.map((d, i) => new Option(`${i + 1}일차 ${short(d)}(${weekday(d)})`, d)),
     ...(e?.date && !dates.includes(e.date) ? [new Option(`${short(e.date)}(${weekday(e.date)})`, e.date)] : []));
-  const me = account()?.uid;
-  form.elements.payer.replaceChildren(...people().map((p) => new Option(p.name, p.id)),
-    ...(e && !personOf(e.payer) ? [new Option('알 수 없음(목록에서 빠짐)', e.payer)] : []));
-  $('expense-split').replaceChildren(...people().map((p) => h('label', {},
-    h('input', { type: 'checkbox', name: 'split', value: p.id, checked: !e || !e.split.length || e.split.includes(p.id) }), p.name)));
+  form.elements.payer.replaceChildren(...all.map((p) => new Option(p.left ? `${p.name}(나감)` : p.name, p.id)));
+  $('expense-split').replaceChildren(...all.map((p) => h('label', {},
+    h('input', { type: 'checkbox', name: 'split', value: p.id, checked: e ? (e.split.length ? e.split.includes(p.id) : !p.left) : !p.left }), p.name)));
   $('expense-cats').replaceChildren(...Object.entries(CATS).map(([k, label]) => h('label', {},
     h('input', { type: 'radio', name: 'cat', value: k, checked: (e?.cat ?? 'food') === k }), label)));
   form.elements.title.value = e?.title ?? '';
   form.elements.amount.value = e ? String(e.amount) : '';
-  form.elements.cur.value = e?.cur ?? (c.currency === 'KRW' ? 'KRW' : c.currency);
   form.elements.date.value = e ? e.date : (dates.includes(today) ? today : '');
-  form.elements.payer.value = e?.payer ?? (personOf(me) ? me : people()[0].id);
-  // 환율은 나라마다 보이는 단위(100엔 등)로 적고, 1단위당 원으로 저장한다.
-  const perOf = (cur) => curOf(cur)?.per ?? 1;
-  const showRate = (fresh) => {
-    const cur = form.elements.cur.value;
-    $('expense-rate-row').hidden = cur === 'KRW';
-    if (cur === 'KRW') return;
-    const per = perOf(cur);
-    $('expense-rate-unit').textContent = `${per === 1 ? 1 : formatNumber(per)}${curOf(cur)?.unit ?? cur} =`;
-    if (fresh) {
-      const rate = e && e.cur === cur ? e.rate : rateNow(cur);
-      form.elements.rate.value = rate ? String(Math.round(rate * per * 100) / 100) : '';
-    }
-  };
-  const preview = () => {
-    const amount = parseAmount(form.elements.amount.value);
-    const cur = form.elements.cur.value;
-    const rate = cur === 'KRW' ? 1 : parseAmount(form.elements.rate.value) / perOf(cur);
-    $('expense-won').textContent = Number.isFinite(amount) && cur !== 'KRW'
-      ? (Number.isFinite(rate) && rate > 0 ? `≈ ${won(amount * rate)}` : '환율을 적어 주세요. 인터넷에 연결되면 환율 계산기에서 받아 옵니다.')
-      : '';
-  };
-  showRate(true);
-  preview();
-  form.elements.cur.onchange = () => { showRate(true); preview(); };
-  form.elements.amount.oninput = preview;
-  form.elements.rate.oninput = preview;
+  form.elements.payer.value = e?.payer ?? me;
   $('split-all').onclick = () => {
     const boxes = [...form.querySelectorAll('[name=split]')];
     const on = !boxes.every((b) => b.checked);
     for (const b of boxes) b.checked = on;
   };
-  // 외화인데 이 기기가 환율을 아직 모르면 받아 본다.
-  if (form.elements.cur.value !== 'KRW' && !form.elements.rate.value) {
-    loadRate(form.elements.cur.value).then(() => { if (!form.elements.rate.value) { showRate(true); preview(); } }).catch(() => {});
-  }
   openDialog('expense-dialog', {}, {
     onSave() {
       const amount = parseAmount(form.elements.amount.value);
-      const cur = form.elements.cur.value;
-      const rate = cur === 'KRW' ? 1 : parseAmount(form.elements.rate.value) / perOf(cur);
-      if (!Number.isFinite(amount) || !form.elements.title.value.trim()) { toast('내용과 금액을 확인해 주세요.'); return; }
-      if (!(rate > 0)) { toast('환율을 적어 주세요.'); return; }
       const split = [...form.querySelectorAll('[name=split]:checked')].map((b) => b.value);
+      if (!Number.isFinite(amount) || !form.elements.title.value.trim()) { toast('내용과 금액을 확인해 주세요.'); return; }
+      if (!split.length) { toast('나눌 사람을 한 명 이상 골라 주세요.'); return; }
+      // 나눌 사람은 늘 적어 둔다. 나중에 들어온 멤버가 예전 지출을 함께 내지 않도록.
       const next = {
         id: e?.id ?? crypto.randomUUID(),
         date: form.elements.date.value,
         title: form.elements.title.value.trim().slice(0, 80),
-        amount,
-        cur,
-        rate,
+        amount: Math.round(amount * 10 ** digits()) / 10 ** digits(),
         payer: form.elements.payer.value,
-        // 모두 고르면 비워 둔다(나중에 들어온 사람도 함께 나눈다).
-        split: split.length === people().length ? [] : split,
+        split,
         cat: form.querySelector('[name=cat]:checked')?.value ?? 'etc',
       };
-      change((t) => {
-        t.expenses ??= [];
-        const at = t.expenses.findIndex((x) => x.id === next.id);
-        if (at >= 0) t.expenses[at] = next;
-        else t.expenses.push(next);
-      }, { message: e ? '지출을 고쳤습니다.' : '지출을 적었습니다.', undo: true });
+      saveExpenses((list) => {
+        const at = list.findIndex((x) => x.id === next.id);
+        if (at >= 0) list[at] = next;
+        else list.push(next);
+      }, e ? '지출을 고쳤습니다.' : '지출을 적었습니다.');
     },
-    onDelete: () => change((t) => { t.expenses = t.expenses.filter((x) => x.id !== e.id); }, { message: '지출을 지웠습니다.', undo: true }),
+    onDelete: () => saveExpenses((list) => list.splice(list.findIndex((x) => x.id === e.id), 1), '지출을 지웠습니다.'),
   });
+}
+
+// 지출을 고치고, 지출에 나오는 사람의 이름을 함께 남긴다(멤버가 나가도 정산에 이름이 보이게).
+function saveExpenses(fn, message) {
+  change((t) => {
+    t.expenses ??= [];
+    fn(t.expenses);
+    const names = new Map((t.people ?? []).map((p) => [p.id, p.name]));
+    for (const m of memberList()) names.set(m.uid, (m.name || '이름 없음').slice(0, 20));
+    const used = [...new Set(t.expenses.flatMap((x) => [x.payer, ...x.split]))];
+    const next = used.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id) }));
+    // 이름이 그대로면 순서와 내용을 건드리지 않는다(쓸데없는 저장을 줄인다).
+    if (JSON.stringify(next) !== JSON.stringify(t.people ?? [])) t.people = next;
+  }, { message, undo: true, money: true });
 }
 $('exp-add').onclick = () => openExpense();
-$('exp-people').onclick = () => openPeople();
-
-// 함께 쓰는 사람: 이름만 있으면 된다. 로그인한 멤버는 불러올 수 있다(사진이 함께 보인다).
-function openPeople(then = null) {
-  const draft = people().length ? people().map((p) => ({ ...p })) : suggestPeople();
-  const used = new Set((trip.expenses ?? []).flatMap((e) => [e.payer, ...e.split]));
-  const note = (text) => { $('people-note').textContent = text; };
-  const draw = () => {
-    $('people-list').replaceChildren(...draft.map((p, i) => h('li', {},
-      personFace(p),
-      h('input', { value: p.name, maxLength: 20, 'aria-label': `${i + 1}번째 사람 이름`, oninput: (ev) => { p.name = ev.target.value; } }),
-      h('button', {
-        type: 'button',
-        className: 'remove',
-        onclick: () => {
-          if (used.has(p.id) && !confirm(`${p.name || '이 사람'}님이 낸 지출은 정산에서 빠지고, 나눌 몫은 남은 사람끼리 나눕니다. 뺄까요?`)) return;
-          draft.splice(i, 1);
-          draw();
-        },
-      }, '빼기'))));
-    const missing = memberList().filter((m) => !draft.some((p) => p.id === m.uid));
-    $('people-members').hidden = !missing.length;
-    $('people-members').textContent = `멤버 불러오기 (${missing.length}명)`;
-  };
-  const add = () => {
-    const name = $('people-new').value.trim().slice(0, 20);
-    if (!name) return;
-    if (draft.length >= MAX_PEOPLE) { note(`최대 ${MAX_PEOPLE}명까지 넣을 수 있습니다.`); return; }
-    draft.push({ id: crypto.randomUUID(), name });
-    $('people-new').value = '';
-    note('');
-    draw();
-    $('people-new').focus();
-  };
-  $('people-add').onclick = add;
-  $('people-new').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); add(); } };
-  $('people-members').onclick = () => {
-    for (const m of memberList()) if (!draft.some((p) => p.id === m.uid) && draft.length < MAX_PEOPLE) draft.push({ id: m.uid, name: (m.name || '이름 없음').slice(0, 20) });
-    draw();
-  };
-  $('people-new').value = '';
-  note(people().length ? '' : '처음이라 아는 사람을 먼저 넣어 두었습니다. 고치거나 더하세요.');
-  if (!draft.length) note('');
-  draw();
-  openDialog('people-dialog', {}, {
-    onSave() {
-      add();
-      const next = draft.map((p) => ({ id: p.id, name: p.name.trim().slice(0, 20) })).filter((p) => p.name);
-      change((t) => { t.people = next; }, { message: '함께 쓰는 사람을 정했습니다.' });
-      then?.();
-    },
-  });
-}
-// 처음 정할 때: 멤버가 있으면 멤버, 없으면 로그인한 나
-function suggestPeople() {
-  const members = memberList().map((m) => ({ id: m.uid, name: (m.name || '이름 없음').slice(0, 20) }));
-  if (members.length) return members;
-  const me = account();
-  return me ? [{ id: me.uid, name: (me.name || me.email.split('@')[0]).slice(0, 20) }] : [];
-}
+$('exp-login').onclick = () => openAccount();
 
 /* ---------- 함께 고치기 ---------- */
 
@@ -1586,6 +1518,7 @@ function renderMembers() {
   const me = account();
   const list = room ? memberList() : [];
   document.body.classList.toggle('readonly', readOnly());
+  renderExpenses();
   // 머리말: 멤버 얼굴
   const shown = list.slice(0, 4);
   $('member-faces').hidden = !list.length;

@@ -812,7 +812,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .member-actions button { display: inline-flex; align-items: center; gap: 6px; }
 .waiting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; }
 .waiting-actions .primary { display: inline-flex; align-items: center; gap: 8px; }
-.readonly :is(#add-item, #empty-add, #edit-trip, #idea-add, #todo-form, #import, .drag-handle, #exp-add, #exp-people) { display: none !important; }
+.readonly :is(#add-item, #empty-add, #edit-trip, #idea-add, #todo-form, #import, .drag-handle, #exp-add) { display: none !important; }
 
 /* 계정 */
 body:not(.can-login) .login-only { display: none !important; }
@@ -1145,15 +1145,17 @@ noscript { display: block; padding: 24px var(--pad); }
 .exp-day { margin: 14px 0 4px; display: flex; justify-content: space-between; color: var(--soft); font-size: .875rem; font-weight: 700; }
 .exp-day:first-child { margin-top: 0; }
 .exp-list li.exp-item { border-bottom: 1px solid var(--line); }
-.exp-item button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 2px; background: none; border: 0; text-align: left; color: inherit; }
+.exp-item :is(button, .row-view) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 2px; background: none; border: 0; text-align: left; color: inherit; }
 .exp-item .cat { padding: 2px 8px; background: var(--tint); border-radius: 999px; color: var(--link); font-size: .75rem; font-weight: 700; white-space: nowrap; }
 .exp-item .what { min-width: 0; }
 .exp-item .what b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exp-item .what small, .exp-item .won small { color: var(--soft); font-size: .8125rem; }
 .exp-item .won { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .exp-item .won small { display: block; font-weight: 400; }
-.rate-row .rate-field { display: flex; align-items: center; gap: 8px; }
-.rate-row .rate-field input { flex: 1; min-width: 0; }
+.amount-field { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.amount-field input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+#exp-gate:empty { display: none; }
+#exp-gate { margin-top: 10px; }
 .split-field, .cat-field { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
 .split-field legend, .cat-field legend { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: .875rem; font-weight: 600; }
 .split-list, .cat-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1161,10 +1163,3 @@ noscript { display: block; padding: 24px var(--pad); }
 .split-list input, .cat-list input { position: absolute; opacity: 0; pointer-events: none; }
 .split-list label:has(input:checked), .cat-list label:has(input:checked) { background: var(--sign); border-color: var(--sign); color: #fff; }
 .split-list label:has(input:focus-visible), .cat-list label:has(input:focus-visible) { outline: 3px solid var(--amber); outline-offset: 2px; }
-.people-list { display: grid; gap: 8px; }
-.people-list li { display: flex; align-items: center; gap: 8px; }
-.people-list input { flex: 1; min-width: 0; }
-.people-list .remove { min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--danger); font-weight: 600; }
-.people-add { display: flex; gap: 8px; }
-.people-add input { flex: 1; min-width: 0; }
-#people-note:empty { display: none; }

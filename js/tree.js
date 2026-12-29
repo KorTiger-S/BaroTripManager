@@ -133,7 +133,6 @@ export function describeChange(before, after) {
   compare(todos(before), todos(after), () => '할 일', (x) => x.text);
   const byId = (list) => new Map((list ?? []).map((x) => [x.id, x]));
   compare(byId(before.expenses), byId(after.expenses), () => '경비', (x) => x.title);
-  compare(byId(before.people), byId(after.people), () => '정산 인원', (x) => x.name);
 
   const info = (t) => [t.title, t.start, t.days.length, t.country];
   if (!same(info(before), info(after))) notes.push('여행 정보 수정');

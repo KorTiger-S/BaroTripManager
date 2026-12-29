@@ -198,13 +198,14 @@
             <div id="exp-cats" class="exp-cats"></div>
             <div class="exp-actions">
               <button type="button" id="exp-add" class="primary ico-plus">지출 추가</button>
-              <button type="button" id="exp-people" class="quiet ico-user">함께 쓰는 사람</button>
+              <button type="button" id="exp-login" class="quiet ico-user">로그인하고 기록하기</button>
             </div>
+            <p id="exp-gate" class="hint"></p>
             <div id="exp-settle" class="exp-settle"></div>
           </div>
           <div class="exp-right">
             <ul id="exp-list" class="exp-list"></ul>
-            <p id="exp-empty" class="hint">밥값, 교통비, 숙소비처럼 누가 얼마를 냈는지 적어 두세요. 여행이 끝나면 누가 누구에게 얼마를 보내면 되는지 알려 드립니다.</p>
+            <p id="exp-empty" class="hint">밥값, 교통비, 숙소비처럼 누가 얼마를 냈는지 현지 돈으로 적어 두세요. 여행이 끝나면 누가 누구에게 얼마를 보내면 되는지 알려 드립니다.</p>
           </div>
         </div>
       </details>
@@ -402,12 +403,7 @@
     <form method="dialog">
       <h2 id="expense-heading">지출 추가</h2>
       <label>내용<input name="title" maxlength="80" required autocomplete="off" placeholder="예: 저녁 라멘, 공항 택시"></label>
-      <div class="row">
-        <label>금액<input name="amount" inputmode="decimal" required autocomplete="off" placeholder="0"></label>
-        <label>통화<select name="cur"></select></label>
-      </div>
-      <p id="expense-won" class="hint" aria-live="polite"></p>
-      <label id="expense-rate-row" class="rate-row">환율<span class="rate-field"><span id="expense-rate-unit"></span><input name="rate" inputmode="decimal" autocomplete="off"><span>원</span></span></label>
+      <label>금액<span class="amount-field"><span id="expense-symbol"></span><input name="amount" inputmode="decimal" required autocomplete="off" placeholder="0"><span id="expense-unit"></span></span></label>
       <div class="row">
         <label>날짜<select name="date"></select></label>
         <label>낸 사람<select name="payer"></select></label>
@@ -428,24 +424,6 @@
     </form>
   </dialog>
 
-  <dialog id="people-dialog" aria-labelledby="people-heading">
-    <form method="dialog">
-      <h2 id="people-heading">함께 쓰는 사람</h2>
-      <p class="hint">경비를 나눌 사람입니다. 로그인하지 않은 일행도 이름만 적으면 됩니다.</p>
-      <ul id="people-list" class="people-list"></ul>
-      <div class="people-add">
-        <label class="sr" for="people-new">이름</label>
-        <input id="people-new" maxlength="20" autocomplete="off" placeholder="이름 입력">
-        <button type="button" id="people-add" class="quiet">추가</button>
-      </div>
-      <button type="button" id="people-members" class="text-btn" hidden>멤버 불러오기</button>
-      <p id="people-note" class="hint" role="status"></p>
-      <div class="dialog-actions">
-        <button type="button" data-act="cancel" class="quiet">취소</button>
-        <button value="save" class="primary">저장</button>
-      </div>
-    </form>
-  </dialog>
 
   <div id="account-menu" class="account-menu" role="menu" hidden>
     <div class="account-menu-me">

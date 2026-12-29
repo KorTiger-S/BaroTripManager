@@ -1,6 +1,5 @@
 // 여행 경비와 정산. 지출은 일정과 함께 저장되어 일행에게 바로 보인다.
-// 돈은 적은 통화 그대로 두고, 적을 때의 환율(1단위당 원)을 함께 둔다. 그래야 기기마다 받은 환율이 달라도
-// 모두에게 같은 합계와 정산이 나온다.
+// 환율은 따지지 않고 여행하는 나라의 돈(현지 통화)으로 적고 그대로 나눈다. 기록은 로그인한 멤버만 한다.
 
 export const CATS = { food: '식비', move: '교통', stay: '숙소', see: '관광', shop: '쇼핑', etc: '기타' };
 export const MAX_PEOPLE = 20;
@@ -25,9 +24,7 @@ export function normalizeExpenses(raw) {
       id: keepId(e?.id),
       date: isDate(e?.date) ? e.date : '',
       title: text(e?.title, 80),
-      amount: Number.isFinite(e?.amount) && e.amount >= 0 ? Math.min(e.amount, 1e12) : NaN,
-      cur: typeof e?.cur === 'string' && /^[A-Z]{3}$/.test(e.cur) ? e.cur : 'KRW',
-      rate: Number.isFinite(e?.rate) && e.rate > 0 ? e.rate : 1,
+      amount: Number.isFinite(e?.amount) && e.amount >= 0 ? Math.round(Math.min(e.amount, 1e12) * 100) / 100 : NaN,
       payer: typeof e?.payer === 'string' ? e.payer : '',
       split: [...new Set((Array.isArray(e?.split) ? e.split : []).filter((id) => typeof id === 'string'))],
       cat: Object.hasOwn(CATS, e?.cat) ? e.cat : 'etc',
@@ -36,7 +33,9 @@ export function normalizeExpenses(raw) {
     .slice(0, MAX_EXPENSES);
 }
 
-export const wonOf = (e) => Math.round(e.amount * (e.cur === 'KRW' ? 1 : e.rate));
+// 보통 소수 없이 쓰는 돈. 나머지는 소수 둘째 자리(센트 등)까지 나눈다.
+const WHOLE = new Set(['KRW', 'JPY', 'VND', 'IDR', 'TWD']);
+export const digitsOf = (currency) => (WHOLE.has(currency) ? 0 : 2);
 
 // 나눌 사람: 목록에 있는 사람만. 아무도 없으면 모두가 나눈다.
 function sharers(e, ids) {
@@ -45,8 +44,12 @@ function sharers(e, ids) {
 }
 
 // { total, byCat, people: [{ id, name, paid, share, balance }], transfers: [{ from, to, amount }], unknown }
-// balance가 +면 받을 돈, -면 낼 돈(원). 낸 사람이 목록에 없는 지출(unknown 원)은 합계에만 넣고 정산에서는 뺀다.
-export function settle(people, expenses) {
+// 금액은 현지 통화. 셈은 가장 작은 단위(원·엔, 센트)의 정수로 해서 합이 정확히 맞는다.
+// balance가 +면 받을 돈, -면 낼 돈. 낸 사람이 목록에 없는 지출(unknown)은 합계에만 넣고 정산에서는 뺀다.
+export function settle(people, expenses, digits = 0) {
+  const scale = 10 ** digits;
+  const units = (n) => Math.round(n * scale);
+  const back = (n) => n / scale;
   const ids = new Set(people.map((p) => p.id));
   const paid = new Map(people.map((p) => [p.id, 0]));
   const share = new Map(people.map((p) => [p.id, 0]));
@@ -54,18 +57,18 @@ export function settle(people, expenses) {
   let total = 0;
   let unknown = 0;
   for (const e of expenses) {
-    const won = wonOf(e);
-    total += won;
-    byCat[e.cat] = (byCat[e.cat] ?? 0) + won;
+    const amount = units(e.amount);
+    total += amount;
+    byCat[e.cat] = (byCat[e.cat] ?? 0) + amount;
     if (!paid.has(e.payer)) {
-      unknown += won;
+      unknown += amount;
       continue;
     }
-    paid.set(e.payer, paid.get(e.payer) + won);
+    paid.set(e.payer, paid.get(e.payer) + amount);
     const who = sharers(e, ids);
-    // 나누어떨어지지 않는 원은 앞사람부터 1원씩 더 낸다. 그래야 합이 정확히 맞는다.
-    const each = Math.floor(won / who.length);
-    let rest = won - each * who.length;
+    // 나누어떨어지지 않는 나머지는 앞사람부터 한 단위씩 더 낸다.
+    const each = Math.floor(amount / who.length);
+    let rest = amount - each * who.length;
     for (const id of who) {
       share.set(id, share.get(id) + each + (rest > 0 ? 1 : 0));
       rest -= 1;
@@ -73,7 +76,10 @@ export function settle(people, expenses) {
   }
   const rows = people.map((p) => ({ id: p.id, name: p.name, paid: paid.get(p.id), share: share.get(p.id) }));
   for (const r of rows) r.balance = r.paid - r.share;
-  return { total, byCat, people: rows, transfers: transfers(rows), unknown };
+  const moves = transfers(rows).map((t) => ({ ...t, amount: back(t.amount) }));
+  for (const r of rows) { r.paid = back(r.paid); r.share = back(r.share); r.balance = back(r.balance); }
+  for (const k of Object.keys(byCat)) byCat[k] = back(byCat[k]);
+  return { total: back(total), byCat, people: rows, transfers: moves, unknown: back(unknown) };
 }
 
 // 받을 사람과 낼 사람을 큰 금액부터 짝지어 송금 횟수를 줄인다.
