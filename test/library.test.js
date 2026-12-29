@@ -20,6 +20,10 @@ test('목록: 이상한 항목과 겹치는 항목은 버린다', () => {
   assert.deepEqual(list.map((t) => t.id), [id(1), id(6)]);
   assert.equal(list[0].start, '2027-03-01');
   assert.equal('extra' in list[1], false);
+  assert.equal(list[1].country, null);
+  const [kept] = cleanList([{ ...entry(7, '2027-05-01'), country: 'GU', place: '투몬', todo: [2, 6] }]);
+  assert.deepEqual([kept.country, kept.place, kept.todo], ['GU', '투몬', [2, 6]]);
+  assert.equal(cleanList([{ ...entry(8, '2027-05-01'), country: 'gu1', todo: [1] }])[0].todo, null);
   assert.deepEqual(cleanList('x'), []);
 });
 
@@ -46,5 +50,7 @@ test('새 공유 일정 번호는 링크 형식에 맞고 매번 다르다', () 
   assert.match(a, ROOM_ID);
   assert.equal(a.length, 24);
   assert.notEqual(a, newRoomId());
-  assert.deepEqual(summary(a, { title: 'T', start: '2027-01-01', days: [{}, {}] }, 5), { id: a, title: 'T', start: '2027-01-01', days: 2, at: 5 });
+  assert.deepEqual(summary(a, { title: 'T', start: '2027-01-01', days: [{}, {}], todos: [{ done: true }, { done: false }], country: 'JP', spot: { name: '나하' } }, 5),
+    { id: a, title: 'T', start: '2027-01-01', days: 2, at: 5, country: 'JP', place: '나하', todo: [1, 2] });
+  assert.deepEqual(summary(a, { title: 'T', start: '2027-01-01', days: [{}], todos: [], country: null, spot: null }, 5).todo, [0, 0]);
 });

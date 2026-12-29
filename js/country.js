@@ -57,6 +57,30 @@ export function guessCountry(title) {
   return NAMES.find(([name]) => words.includes(name.toLowerCase()))?.[1] ?? null;
 }
 
+// 여행 이름에 든 도시 이름. 나라 이름만 있거나 못 찾으면 null.
+const COUNTRY_NAMES = new Set(COUNTRIES.map((c) => c.name));
+export function guessPlace(title) {
+  const words = String(title ?? '').toLowerCase();
+  return NAMES.find(([n]) => !COUNTRY_NAMES.has(n) && words.includes(n.toLowerCase()))?.[0] ?? null;
+}
+
+// 여행 목록 카드의 표지 그림. 섬·바닷가 도시는 바다, 그 밖에는 나라별 그림.
+const BEACH = ['오키나와', '나하', '미야코지마', '이시가키', '다낭', '나트랑', '나짱', '푸꾸옥', '무이네', '퀴논', '푸켓', '끄라비',
+  '코사무이', '파타야', '후아힌', '세부', '보라카이', '보홀', '팔라완', '엘니도', '코타키나발루', '랑카위', '페낭', '발리', '롬복',
+  '하이난', '싼야', '하와이', '호놀룰루', '골드코스트', '케언즈', '제주', '여수', '통영', '남해', '거제', '양양', '속초', '강릉', '니스', '아말피', '센토사', '컨딩'];
+const MOUNTAIN = ['하코네', '벳푸', '유후인', '홋카이도', '삿포로', '사파', '달랏', '장가계', '장자제', '밴프', '캘거리', '인터라켄', '루체른', '지우펀', '화롄'];
+const THEME = { JP: 'japan', GU: 'beach', MP: 'beach', PH: 'beach', ID: 'beach', GB: 'europe', FR: 'europe', IT: 'europe', ES: 'europe', DE: 'europe', CH: 'mountain', CA: 'mountain' };
+export function coverOf(code, title) {
+  const words = String(title ?? '');
+  if (['도쿄', '요코하마', '오사카'].some((n) => words.includes(n))) return 'city';
+  if (BEACH.some((n) => words.includes(n))) return 'beach';
+  if (MOUNTAIN.some((n) => words.includes(n))) return 'mountain';
+  return THEME[code] ?? 'city';
+}
+
+// 나라 깃발 그림 글자. 예: JP → 🇯🇵
+export const flagOf = (code) => String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+
 // 빠른 금액 단추 글자: 1천, 5만, 100만, 500
 export function shortAmount(n) {
   if (n >= 10000 && n % 10000 === 0) return `${n / 10000}만`;

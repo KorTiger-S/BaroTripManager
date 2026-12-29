@@ -90,6 +90,15 @@ button { cursor: pointer; }
 .ico-receipt { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6%22/%3E%3C/svg%3E"); }
 .ico-exit { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10%22/%3E%3C/svg%3E"); }
 
+.ico-plus { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 5v14M5 12h14%22/%3E%3C/svg%3E"); }
+.ico-plane { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z%22/%3E%3C/svg%3E"); }
+.ico-globe { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18%22/%3E%3C/svg%3E"); }
+.ico-send { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 3 3 10.5l7 2.5 2.5 7z%22/%3E%3Cpath d=%22m21 3-11 10%22/%3E%3C/svg%3E"); }
+.ico-device { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%227%22 y=%222%22 width=%2210%22 height=%2220%22 rx=%222%22/%3E%3Cpath d=%22M11 18h2%22/%3E%3C/svg%3E"); }
+.ico-more { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%225%22 cy=%2212%22 r=%221.2%22 fill=%22black%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%221.2%22 fill=%22black%22/%3E%3Ccircle cx=%2219%22 cy=%2212%22 r=%221.2%22 fill=%22black%22/%3E%3C/svg%3E"); }
+.ico-next { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m9 6 6 6-6 6%22/%3E%3C/svg%3E"); }
+.ico-prev { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 6-6 6 6 6%22/%3E%3C/svg%3E"); }
+
 /* 메뉴: 휴대폰은 아래 탭, 넓은 화면은 왼쪽 */
 .rail {
   position: fixed;
@@ -123,11 +132,10 @@ button { cursor: pointer; }
 .go::before { width: 24px; height: 24px; }
 .go[aria-current=page] { color: var(--link); }
 .rail-wish::before { content: ""; display: block; width: 36px; height: 36px; margin: 0 auto 10px; background: var(--sign); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z%22/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(45deg); }
-.list-bear { flex: none; width: 44px; height: auto; }
-.listing .rail, .waiting .rail { display: none; }
-body:not(.listing):not(.waiting) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+.waiting .rail { display: none; }
+body:not(.waiting) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
 @media (min-width: 1100px) {
-  body:not(.listing):not(.waiting) { --rail: 232px; padding-bottom: 0; }
+  body:not(.waiting) { --rail: 232px; padding-bottom: 0; }
   .rail {
     top: 16px;
     left: 16px;
@@ -232,38 +240,162 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
 .no-money .money-only, .not-japan .japan-only { display: none !important; }
 
 /* 여행 목록 */
-.trip-list { max-width: 720px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) var(--pad) calc(40px + env(safe-area-inset-bottom)); }
+.trip-list { max-width: 1120px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) var(--pad) 40px; }
 .trip-list h1:focus { outline: none; }
-.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.list-head h1 { flex: 1; font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; }
-.list-sub { margin-top: 28px; font-size: 1.125rem; font-weight: 700; }
-/* 가장 가까운 여행: 일정 화면 머리말과 같은 하늘 그림 */
-#list-next { margin-top: 20px; }
-#list-next:empty { display: none; }
-.next-trip { display: flex; align-items: stretch; gap: 8px; min-height: 0; padding: 56px 16px 12px 8px; }
-.next-trip .open { flex: 1; min-width: 0; display: flex; align-items: center; padding: 12px; background: none; border: 0; color: inherit; text-align: left; }
-.next-trip .open:focus-visible, .next-trip .drop:focus-visible { outline-offset: -3px; border-radius: 14px; }
-.next-main { display: grid; gap: 4px; min-width: 0; flex: 1; text-shadow: 0 1px 8px rgb(0 20 60 / .35); }
-.next-side { flex: none; display: grid; justify-items: end; align-content: end; padding-bottom: 6px; }
-.next-trip .name { font-size: 1.75rem; line-height: 1.25; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.next-trip .when { font-weight: 600; font-variant-numeric: tabular-nums; }
-.next-trip .now { justify-self: start; margin-top: 4px; padding: 2px 10px; background: rgb(255 255 255 / .92); color: #1b2433; border-radius: 999px; font-size: .875rem; font-weight: 700; text-shadow: none; }
-.next-trip .count { font-size: 1.75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; text-shadow: 0 1px 8px rgb(0 20 60 / .35); }
-.next-trip .drop { min-height: 36px; padding: 0; background: none; border: 0; color: #fff; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
-/* 나머지 여행: 흰 카드 안의 줄 */
+.list-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(180px, 22vw, 260px);
+  padding: 64px clamp(22px, 3vw, 40px) clamp(22px, 3vw, 36px);
+  overflow: hidden;
+  background:
+    radial-gradient(70px 20px at 30% 22%, rgb(255 255 255 / .9), transparent 70%),
+    radial-gradient(50px 16px at 48% 14%, rgb(255 255 255 / .8), transparent 70%),
+    radial-gradient(90px 24px at 66% 30%, rgb(255 255 255 / .7), transparent 70%),
+    linear-gradient(180deg, #a9d6fb 0%, #d6ecfd 60%, #eaf5fe 100%);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+  color: #13213a;
+}
+.list-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 34%;
+  height: 46%;
+  background: url("../icons/covers/skyline.svg") right bottom / auto 100% no-repeat;
+  opacity: .85;
+  pointer-events: none;
+}
+.list-hero-text { position: relative; z-index: 1; display: grid; gap: 8px; max-width: 60%; }
+.list-hero h1 { font-size: clamp(1.75rem, 6vw, 2.75rem); line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+.list-hero p { color: #3c4b63; }
+.list-bear { position: absolute; z-index: 1; right: clamp(12px, 4vw, 56px); bottom: -8px; width: clamp(104px, 16vw, 168px); height: auto; filter: drop-shadow(0 6px 12px rgb(10 40 100 / .18)); }
+.new-trip {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  background: var(--sign);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgb(31 111 235 / .35);
+  font-weight: 700;
+}
+.new-trip:hover { filter: brightness(1.06); }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+.filters button {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 18px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.filters button::before { --ico-color: var(--sign); }
+.filters button[aria-pressed=true] { background: var(--sign); color: #fff; border-color: var(--sign); }
+.filters button[aria-pressed=true]::before { --ico-color: #fff; }
+.sort select { min-height: 44px; padding: 0 36px 0 16px; background-color: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); font-weight: 600; }
 #list-empty { margin-top: 20px; }
-.trip-rows { margin-top: 10px; background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
-.trip-rows:empty { display: none; }
-.trip-rows li { display: flex; align-items: center; gap: 12px; padding-right: 10px; }
-.trip-rows li + li { border-top: 1px solid var(--line); }
-.trip-rows .open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 14px 0 14px 20px; background: none; border: 0; text-align: left; }
-.trip-rows .open:focus-visible { outline-offset: -3px; border-radius: 14px; }
-.trip-rows .name { font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
-.trip-rows .when { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
-.trip-rows .now { color: var(--link); font-size: .875rem; font-weight: 700; }
-.trip-rows.past .name { color: var(--soft); font-weight: 600; }
-.trip-rows .count { flex: none; padding: 4px 10px; background: var(--tint); color: var(--link); border-radius: 999px; font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.trip-rows .drop { flex: none; min-height: 44px; padding: 0 8px; background: none; border: 0; color: var(--soft); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+.list-none { margin-top: 20px; }
+.trip-cards { display: grid; gap: 16px; margin-top: 16px; }
+.trip-cards:empty { display: none; }
+.trip-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--card);
+  border: 2px solid transparent;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transition: transform .15s, box-shadow .15s;
+}
+.trip-card:hover { transform: translateY(-2px); box-shadow: var(--shadow), 0 10px 24px rgb(20 60 120 / .1); }
+.trip-card.current { border-color: color-mix(in srgb, var(--sign) 55%, transparent); }
+.trip-card.past .cover img { filter: saturate(.55); }
+.trip-card.past h2 { color: var(--soft); }
+.cover { position: relative; aspect-ratio: 16 / 7; margin: 8px 8px 0; border-radius: 18px; overflow: hidden; background: var(--tint); }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  background: rgb(255 255 255 / .94);
+  color: #1b2433;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(0 20 60 / .15);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.cover-badge::before { --ico-color: #1f6feb; width: 1.1em; height: 1.1em; }
+.card-body { display: grid; align-content: center; gap: 10px; min-width: 0; padding: 16px 56px 18px 20px; }
+.trip-card h2 { display: flex; align-items: center; gap: 8px; font-size: 1.375rem; line-height: 1.3; font-weight: 800; letter-spacing: -.01em; }
+.trip-card .open { min-width: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.trip-card .open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 22px; }
+.trip-card .open:focus-visible { outline: none; }
+.trip-card .open:focus-visible::after { outline: 3px solid var(--amber); outline-offset: -3px; }
+.flag { flex: none; font-size: 1.25rem; line-height: 1; }
+.card-when { display: flex; align-items: center; gap: 8px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.card-when::before { --ico-color: var(--soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; background: var(--tint); color: var(--ink); border-radius: 999px; font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip::before { --ico-color: var(--sign); width: 1.1em; height: 1.1em; }
+.chip.count { background: none; border: 1px solid var(--line); color: var(--link); font-weight: 700; }
+.now-badge { position: absolute; z-index: 2; top: 18px; right: 18px; padding: 4px 12px; background: var(--sign); color: #fff; border-radius: 999px; font-size: .8125rem; font-weight: 700; pointer-events: none; }
+.chev { position: absolute; right: 18px; top: 50%; color: var(--soft); pointer-events: none; }
+.chev::before { display: block; width: 26px; height: 26px; }
+.more { position: absolute; z-index: 3; right: 12px; bottom: 12px; }
+.more summary { display: grid; place-items: center; width: 44px; height: 44px; background: var(--tint); color: var(--ink); border-radius: 50%; list-style: none; cursor: pointer; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary:hover { filter: brightness(.97); }
+.more-menu { position: absolute; right: 0; bottom: 52px; display: grid; min-width: 150px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 28px rgb(10 40 100 / .18); }
+.more-menu button { min-height: 44px; padding: 0 14px; background: none; border: 0; border-radius: 10px; text-align: left; font-weight: 600; }
+.more-menu button:hover { background: var(--tint); }
+.more-menu .remove-trip { color: var(--danger); }
+.pages { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+.pages button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 50%; font-weight: 700; }
+.pages button[aria-current=page] { background: var(--sign); color: #fff; border-color: var(--sign); }
+.pages button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 599px) {
+  .list-hero { align-items: flex-start; padding-top: 72px; min-height: 200px; }
+  .list-hero-text { max-width: 62%; }
+  .list-hero p { font-size: .9375rem; }
+  .filters { flex: 1 1 100%; flex-wrap: nowrap; }
+  .filters button { min-width: 0; flex: 1; padding: 0 8px; white-space: nowrap; }
+  .list-tools .sort { margin-left: auto; }
+  .list-hero::after { left: 46%; height: 38%; }
+  .list-hero p { text-shadow: 0 0 8px #eaf5fe; }
+  .chev { display: none; }
+  .card-body { padding: 14px 64px 16px 16px; }
+}
+@media (min-width: 720px) {
+  .trip-card { grid-template-columns: minmax(240px, 42%) minmax(0, 1fr); }
+  .cover { aspect-ratio: auto; height: 200px; margin: 8px 0 8px 8px; }
+  .card-body { padding: 20px 64px 20px 28px; }
+  .trip-card h2 { font-size: 1.5rem; }
+}
 .trip-list > .hint { margin-top: 24px; }
 
 /* 날짜 고르기: 흰 띠 위의 알약 */
@@ -829,8 +961,8 @@ footer a { color: inherit; }
   border-radius: 999px;
   box-shadow: 0 8px 24px rgb(0 0 0 / .2);
 }
-body:not(.listing):not(.waiting) .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
-@media (min-width: 1100px) { body:not(.listing):not(.waiting) .toast { bottom: 24px; } }
+body:not(.waiting) .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+@media (min-width: 1100px) { body:not(.waiting) .toast { bottom: 24px; } }
 .toast button { flex: none; min-height: 40px; padding: 0; background: none; border: 0; color: var(--amber); font-weight: 700; }
 noscript { display: block; padding: 24px var(--pad); }
 

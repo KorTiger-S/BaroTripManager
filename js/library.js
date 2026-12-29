@@ -11,7 +11,12 @@ export function cleanList(raw) {
   const seen = new Set();
   return raw.filter((t) => t && ROOM_ID.test(t.id) && isDate(t.start) && Number.isInteger(t.days) && t.days > 0
     && typeof t.title === 'string' && !seen.has(t.id) && seen.add(t.id)).slice(0, MAX)
-    .map(({ id, title, start, days, at }) => ({ id, title, start, days, at: Number.isFinite(at) ? at : 0 }));
+    .map(({ id, title, start, days, at, country, place, todo }) => ({
+      id, title, start, days, at: Number.isFinite(at) ? at : 0,
+      country: typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null,
+      place: typeof place === 'string' ? place.slice(0, 40) : null,
+      todo: Array.isArray(todo) && todo.length === 2 && todo.every(Number.isInteger) ? todo : null,
+    }));
 }
 
 export function readList() {
@@ -26,14 +31,21 @@ function writeList(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* 목록에 안 남을 뿐 일정은 열린다 */ }
 }
 
-export const summary = (id, trip, at = Date.now()) =>
-  ({ id, title: trip.title, start: trip.start, days: trip.days.length, at });
+// 목록 카드에 보일 요약: 이름, 날짜, 나라, 장소(날씨 장소), 할 일 [끝낸 수, 전체 수]
+export const summary = (id, trip, at = Date.now()) => ({
+  id, title: trip.title, start: trip.start, days: trip.days.length, at,
+  country: trip.country ?? null,
+  place: trip.spot?.name ?? null,
+  todo: [trip.todos.filter((t) => t.done).length, trip.todos.length],
+});
+const SAME = ['title', 'start', 'days', 'country', 'place'];
 
 // 열어 본 일정을 목록에 넣거나 요약을 새로 고친다. 바뀐 게 없으면 저장하지 않는다.
 export function remember(entry) {
   const list = readList();
   const old = list.find((t) => t.id === entry.id);
-  if (old && ['title', 'start', 'days'].every((k) => old[k] === entry[k]) && entry.at - old.at < 60000) return;
+  if (old && SAME.every((k) => old[k] === entry[k]) && String(old.todo) === String(entry.todo)
+    && entry.at - old.at < 60000) return;
   writeList(cleanList([entry, ...list.filter((t) => t.id !== entry.id)]));
 }
 

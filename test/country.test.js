@@ -53,3 +53,18 @@ test('환율은 통화마다 다른 주소로 받는다', () => {
   assert.equal(SOURCES[0].url('VND'), 'https://api.frankfurter.dev/v1/latest?base=VND&symbols=KRW');
   assert.equal(SOURCES[1].url('TWD'), 'https://open.er-api.com/v6/latest/TWD');
 });
+
+test('목록 카드의 장소, 표지 그림, 깃발', async () => {
+  const { guessPlace, coverOf, flagOf } = await import('../js/country.js');
+  assert.equal(guessPlace('일본 도쿄 여행'), '도쿄');
+  assert.equal(guessPlace('일본 여행'), null);
+  assert.equal(guessPlace('가족 여행'), null);
+  assert.equal(guessPlace('제주 가족여행'), '제주');
+  assert.equal(coverOf('JP', '오키나와와 2박 3일'), 'beach');
+  assert.equal(coverOf('JP', '교토 여행'), 'japan');
+  assert.equal(coverOf('JP', '도쿄 여행'), 'city');
+  assert.equal(coverOf('FR', '파리'), 'europe');
+  assert.equal(coverOf('HK', '홍콩'), 'city');
+  assert.equal(coverOf('KR', '제주 가족여행'), 'beach');
+  assert.equal(flagOf('JP'), '🇯🇵');
+});

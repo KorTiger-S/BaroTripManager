@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa3ef"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f8fd0"/><stop offset=".5" stop-color="#2fc0d4"/><stop offset="1" stop-color="#7fe0dc"/></linearGradient>
+</defs>
+<rect width="600" height="360" fill="url(#s)"/>
+<g fill="#fff"><ellipse cx="180" cy="70" rx="60" ry="20"/><ellipse cx="220" cy="58" rx="38" ry="22"/><ellipse cx="150" cy="62" rx="30" ry="16"/><ellipse cx="420" cy="104" rx="44" ry="12" opacity=".8"/></g>
+<rect y="168" width="600" height="110" fill="url(#w)"/>
+<path d="M300 168 Q340 160 380 168Z" fill="#5f9b6a"/>
+<g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"><path d="M40 200 q20 -6 40 0"/><path d="M200 222 q24 -6 48 0"/><path d="M110 250 q20 -5 40 0"/></g>
+<path d="M0 290 Q180 236 380 256 Q500 268 600 236 V360 H0Z" fill="#f4e2bb"/>
+<path d="M0 290 Q180 236 380 256 Q500 268 600 236" stroke="#fff" stroke-width="6" fill="none" opacity=".8"/>
+<path d="M0 330 Q200 300 600 320 V360 H0Z" fill="#ecd29f"/>
+<path d="M500 340 Q480 220 430 110" stroke="#8a6142" stroke-width="14" fill="none" stroke-linecap="round"/>
+<g fill="#2e9a54">
+<path d="M430 110 Q370 80 320 110 Q372 96 430 118Z"/>
+<path d="M430 110 Q380 130 350 190 Q392 140 432 118Z"/>
+<path d="M430 110 Q480 70 540 80 Q484 92 432 116Z"/>
+<path d="M430 110 Q490 120 520 180 Q478 132 430 116Z"/>
+<path d="M430 110 Q420 50 456 20 Q438 70 434 112Z"/>
+<path d="M430 110 Q380 50 340 50 Q394 70 428 114Z"/>
+</g>
+<g fill="#3fb469"><path d="M430 110 Q400 100 360 120 Q400 108 430 114Z"/><path d="M430 110 Q470 96 510 110 Q470 104 430 114Z"/></g>
+<circle cx="428" cy="118" r="7" fill="#7a4e2c"/><circle cx="440" cy="120" r="7" fill="#6a4226"/>
+<path d="M560 360 Q574 290 600 260 V360Z" fill="#3c8a4f"/>
+</svg>
