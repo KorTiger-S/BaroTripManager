@@ -1480,6 +1480,14 @@ const when = new Intl.DateTimeFormat('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
+// 기록에는 이름만 남으므로 지금 멤버 중 같은 이름인 사람의 얼굴을 쓴다(같은 이름이 둘이면 첫 글자만).
+// 로그인하지 않고 고친 기록은 빈 얼굴로 둔다.
+function historyFace(who) {
+  if (!who) return h('span', { className: 'avatar initial nobody', 'aria-hidden': 'true' });
+  const same = memberList().filter((m) => m.name === who);
+  return face(same.length === 1 ? same[0] : { name: who });
+}
+
 $('history').onclick = async () => {
   const dialog = $('history-dialog');
   const show = (...nodes) => $('history-list').replaceChildren(...nodes);
@@ -1489,7 +1497,8 @@ $('history').onclick = async () => {
   try {
     const entries = await room.history();
     show(...(entries.length ? entries : [null]).map((entry) => (entry ? h('li', {},
-      h('div', {}, h('time', {}, when.format(entry.at)), entry.who ? h('span', { className: 'who' }, ` · ${entry.who}`) : '', h('p', {}, entry.text)),
+      historyFace(entry.who),
+      h('div', { className: 'what' }, h('time', {}, when.format(entry.at)), entry.who ? h('span', { className: 'who' }, ` · ${entry.who}`) : '', h('p', {}, entry.text)),
       h('button', {
         type: 'button',
         className: 'remove',

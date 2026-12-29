@@ -968,6 +968,9 @@ body:not(.can-login) .login-only { display: none !important; }
 
 .history { margin: 12px 0; }
 .history li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.history li > .avatar { width: 32px; height: 32px; margin-top: 2px; font-size: .8125rem; }
+.history li > .avatar.nobody { background: var(--tint); }
+.history .what { flex: 1; min-width: 0; }
 .history time { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
 
 .primary, .quiet, .danger {
