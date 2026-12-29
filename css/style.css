@@ -123,9 +123,7 @@ button { cursor: pointer; }
 .go::before { width: 24px; height: 24px; }
 .go[aria-current=page] { color: var(--link); }
 .rail-wish::before { content: ""; display: block; width: 36px; height: 36px; margin: 0 auto 10px; background: var(--sign); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z%22/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(45deg); }
-.brand-mark { flex: none; width: 40px; height: 40px; }
-.brand-mark rect { fill: var(--sign); }
-.brand-mark path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.list-bear { flex: none; width: 44px; height: auto; }
 .listing .rail, .waiting .rail { display: none; }
 body:not(.listing):not(.waiting) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
 @media (min-width: 1100px) {
@@ -145,7 +143,10 @@ body:not(.listing):not(.waiting) { padding-bottom: calc(68px + env(safe-area-ins
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .brand { display: flex; align-items: center; gap: 10px; margin: 0 6px 20px; color: var(--ink); font-size: 1.375rem; font-weight: 800; text-decoration: none; }
+  .brand { display: grid; justify-items: center; gap: 4px; margin: 0 6px 24px; color: var(--ink); text-decoration: none; }
+  .brand img { width: 112px; height: auto; }
+  .wordmark { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .wordmark b { color: var(--sign); font-weight: 800; }
   .go { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 1rem; }
   .go:hover { background: var(--tint); }
   .go[aria-current=page] { background: var(--tint); }
