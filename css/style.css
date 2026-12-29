@@ -102,7 +102,8 @@ button { cursor: pointer; }
 /* 메뉴: 휴대폰은 아래 탭, 넓은 화면은 왼쪽 */
 .rail {
   position: fixed;
-  z-index: 3;
+  /* 카드 안의 단추(⋯ 메뉴 등)보다 위에 둔다. 알림(.toast)은 이보다 위 */
+  z-index: 6;
   left: 0;
   right: 0;
   bottom: 0;
@@ -945,7 +946,7 @@ footer a { color: inherit; }
 
 .toast {
   position: fixed;
-  z-index: 5;
+  z-index: 7;
   left: calc(50% + var(--rail) / 2);
   bottom: calc(16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
