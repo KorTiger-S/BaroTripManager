@@ -141,6 +141,20 @@ export function placeAt(items, item, beforeId = null) {
   return sortItems(rest);
 }
 
+// 일정을 끌어 다른 자리로 옮긴다. 시간이 앞뒤 일정 사이에 맞으면 그대로 두고,
+// 맞지 않으면 놓은 자리를 지키도록 시간을 비운다. { items, cleared }
+export function moveInto(items, item, beforeId = null) {
+  const rest = items.filter((i) => i.id !== item.id);
+  let at = beforeId ? rest.findIndex((i) => i.id === beforeId) : -1;
+  if (at < 0) at = rest.length;
+  const timed = (i) => i.time && !isIdea(i);
+  const prev = rest.slice(0, at).filter(timed).at(-1)?.time;
+  const next = rest.slice(at).find(timed)?.time;
+  const cleared = Boolean(item.time && ((prev && item.time < prev) || (next && item.time > next)));
+  const moved = cleared ? { ...item, time: '' } : item;
+  return { items: placeAt(rest, moved, rest[at]?.id ?? null), cleared };
+}
+
 export function resizeDays(days, count) {
   const size = Math.min(MAX_DAYS, Math.max(1, Math.trunc(count) || 1));
   return Array.from({ length: size }, (_, i) => days[i] ?? newDay());

@@ -210,3 +210,25 @@ test('보관소 항목을 놓은 자리에 넣는다', async () => {
   assert.equal(ids(placeAt([], it('x'))), 'x');
   assert.equal(ids(placeAt(day, it('x', '13:00'), 'a')), 'a,b,x,c'); // 시간이 있으면 시간 순서를 따른다
 });
+
+test('일정을 끌어 옮길 때 시간이 맞지 않으면 비운다', async () => {
+  const { moveInto } = await import('../js/trip.js');
+  const it = (id, time = '') => ({ id, time, kind: 'see' });
+  const day = [it('a', '09:00'), it('b', '12:00'), it('c', '18:00'), it('d')];
+  const ids = (r) => r.items.map((i) => `${i.id}${i.time ? '@' + i.time : ''}`).join(',');
+  // 18:00을 09:00과 12:00 사이로: 맞지 않으므로 시간을 비우고 그 자리에
+  const r1 = moveInto(day, day[2], 'b');
+  assert.equal(ids(r1), 'a@09:00,c,b@12:00,d');
+  assert.equal(r1.cleared, true);
+  // 시간이 없는 d를 맨 앞으로
+  assert.equal(ids(moveInto(day, day[3], 'a')), 'd,a@09:00,b@12:00,c@18:00');
+  // 12:00을 맨 끝으로: 18:00보다 앞이라 맞지 않음
+  assert.equal(moveInto(day, day[1]).cleared, true);
+  // 다른 날로(맨 끝): 그날 마지막 시간보다 늦으면 그대로
+  const other = [it('x', '08:00')];
+  const r2 = moveInto(other, day[2]);
+  assert.equal(ids(r2), 'x@08:00,c@18:00');
+  assert.equal(r2.cleared, false);
+  // 자기 자리 그대로
+  assert.equal(moveInto(day, day[1], 'c').cleared, false);
+});
