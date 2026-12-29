@@ -17,6 +17,7 @@ import {
 import { describeChange } from './tree.js';
 import { ROOM_ID, cachedRoom, canSync, createRoom, openRoom } from './sync.js';
 import { coverPhoto, setCoverPhoto, shrinkPhoto } from './covers.js';
+import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
 
 const STORE = 'baro-trip:v1';
@@ -129,6 +130,7 @@ function render() {
   selected = Math.min(selected, trip.days.length - 1);
   renderHeader();
   renderCountry();
+  renderPackingTile();
   renderDays();
   renderDay();
   renderTodos();
@@ -706,6 +708,87 @@ $('todo-jump').onclick = () => {
 $('tax').onclick = () => {
   $('tax-dialog').showModal();
   $('tax-dialog').scrollTop = 0;
+};
+
+/* ---------- 준비물 체크리스트 ---------- */
+// 여행마다 이 기기에만 저장한다. 공유 일정은 방 번호, 나머지는 'local'로 구분한다.
+const packId = () => room?.id ?? 'local';
+let packing = [];
+
+function renderPackingTile() {
+  const list = readPacking(packId());
+  const done = list.filter((i) => i.done).length;
+  $('packing-count').textContent = list.length ? `${done} / ${list.length}` : '';
+}
+
+function savePacking(next, { message = '', undo = false } = {}) {
+  const before = packing;
+  if (!writePacking(packId(), next)) return toast('이 기기에 저장할 공간이 모자랍니다.');
+  packing = next;
+  renderPacking();
+  if (message) toast(message, undo ? () => { writePacking(packId(), before); packing = before; renderPacking(); } : null);
+}
+
+function renderPacking() {
+  const done = packing.filter((i) => i.done).length;
+  $('packing-progress').textContent = packing.length ? `${done} / ${packing.length}` : '';
+  $('packing-bar').style.width = packing.length ? `${Math.round((done / packing.length) * 100)}%` : '0%';
+  $('packing-empty').hidden = packing.length > 0;
+  $('packing-uncheck').hidden = !done;
+  $('packing-list').replaceChildren(...GROUPS.map((group) => {
+    const items = packing.filter((i) => i.group === group);
+    if (!items.length) return null;
+    const left = items.filter((i) => !i.done).length;
+    return h('section', { className: 'pack-group' },
+      h('h3', {}, group, h('span', {}, left ? `${left}개 남음` : '다 챙김')),
+      h('ul', {}, ...items.map((item) => h('li', { className: item.done ? 'done' : '' },
+        h('label', {},
+          h('input', {
+            type: 'checkbox',
+            checked: item.done,
+            onchange: () => savePacking(packing.map((i) => (i.id === item.id ? { ...i, done: !i.done } : i))),
+          }),
+          h('span', {}, item.text)),
+        h('button', {
+          type: 'button',
+          className: 'remove',
+          'aria-label': `${item.text} 지우기`,
+          onclick: () => savePacking(packing.filter((i) => i.id !== item.id), { message: `'${item.text}'을 지웠습니다.`, undo: true }),
+        }, '삭제')))));
+  }).filter(Boolean));
+  renderPackingTile();
+}
+
+$('packing-group').replaceChildren(...GROUPS.map((g) => new Option(g, g)));
+$('packing-group').value = '기타';
+$('packing-open').onclick = () => {
+  packing = readPacking(packId());
+  renderPacking();
+  $('packing-dialog').showModal();
+  $('packing-dialog').scrollTop = 0;
+};
+$('packing-close').onclick = () => $('packing-dialog').close();
+$('packing-form').onsubmit = (event) => {
+  event.preventDefault();
+  const text = $('packing-text').value.trim();
+  if (!text) return;
+  savePacking([...packing, { id: crypto.randomUUID(), text, group: $('packing-group').value, done: false }]);
+  $('packing-text').value = '';
+  $('packing-text').focus();
+};
+$('packing-defaults').onclick = () => {
+  const country = countryOf(trip);
+  const { list, added } = mergeDefaults(packing, defaultPacking({
+    home: country.code === 'KR',
+    beach: coverOf(country.code, `${trip.title} ${trip.spot?.name ?? ''}`) === 'beach',
+    money: country.unit,
+    days: trip.days.length,
+  }));
+  if (!added) return toast('기본 준비물이 이미 모두 들어 있습니다.');
+  savePacking(list, { message: `기본 준비물 ${added}개를 불러왔습니다.`, undo: true });
+};
+$('packing-uncheck').onclick = () => {
+  savePacking(packing.map((i) => ({ ...i, done: false })), { message: '체크를 모두 풀었습니다.', undo: true });
 };
 
 /* ---------- 환율 계산기 ---------- */

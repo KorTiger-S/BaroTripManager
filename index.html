@@ -187,6 +187,7 @@
       <section class="panel manage" aria-labelledby="manage-title">
         <h2 id="manage-title" class="card-title ico-bookmark">여행 관리</h2>
         <div class="tiles">
+          <button type="button" id="packing-open" class="tile ico-bag" aria-haspopup="dialog">준비물 체크리스트<span id="packing-count" class="tile-note"></span></button>
           <button type="button" id="export" class="tile ico-down">파일로 저장</button>
           <button type="button" id="import" class="tile ico-up">파일 불러오기</button>
           <button type="button" id="history" class="tile ico-clock room-only">변경 기록</button>
@@ -328,6 +329,32 @@
         <button type="button" data-act="cancel" class="primary" autofocus>공유 일정 보기</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="packing-dialog" class="packing-dialog" aria-labelledby="packing-heading">
+    <div class="packing-head">
+      <h2 id="packing-heading">준비물 체크리스트</h2>
+      <span id="packing-progress" class="packing-progress"></span>
+    </div>
+    <div class="packing-bar" aria-hidden="true"><span id="packing-bar"></span></div>
+    <p class="hint">내 짐 목록이라 이 기기에만 저장됩니다. 일행은 각자 자기 목록을 만들어요.</p>
+    <button type="button" id="packing-defaults" class="packing-defaults ico-list">기본 준비물 불러오기</button>
+    <form id="packing-form" class="packing-form">
+      <label for="packing-text" class="sr">준비물</label>
+      <input id="packing-text" maxlength="80" placeholder="준비물 입력" autocomplete="off" required>
+      <label for="packing-group" class="sr">묶음</label>
+      <select id="packing-group"></select>
+      <button type="submit" class="primary">추가</button>
+    </form>
+    <div id="packing-empty" class="empty packing-empty" hidden>
+      <h3>아직 준비물이 없습니다</h3>
+      <p>기본 준비물 불러오기로 시작하고, 필요 없는 건 지우고 필요한 건 더하세요.</p>
+    </div>
+    <div id="packing-list" class="packing-list"></div>
+    <div class="dialog-actions">
+      <button type="button" id="packing-uncheck" class="quiet">체크 모두 풀기</button>
+      <button type="button" id="packing-close" class="primary">닫기</button>
+    </div>
   </dialog>
 
   <dialog id="history-dialog" aria-labelledby="history-heading">
