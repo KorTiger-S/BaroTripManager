@@ -11,6 +11,7 @@ import { closePicker, openPicker } from './picker.js';
 import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
 import { cachedRate, formatNumber, loadRate, myRate, parseAmount, setMyRate, toWon } from './money.js';
+import { COUNTRIES, countryOf, guessCountry, needsMoney, shortAmount } from './country.js';
 import { describeChange } from './tree.js';
 import { ROOM_ID, cachedRoom, canSync, createRoom, openRoom } from './sync.js';
 import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
@@ -18,7 +19,8 @@ import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, sum
 const STORE = 'baro-trip:v1';
 const RESUME = 'baro-trip:day';
 const FOLD = 'baro-trip:fold:';
-const ZONE = 'Asia/Tokyo';
+// 오늘이 며칠인지는 여행하는 나라의 시간으로 본다.
+const zone = () => countryOf(trip).zone;
 const $ = (id) => document.getElementById(id);
 
 function readSaved() {
@@ -52,7 +54,7 @@ function takeResumeDay() {
 
 function initialDay() {
   if (resumeDay !== null && resumeDay < trip.days.length) return resumeDay;
-  const i = diffDays(trip.start, nowIn(ZONE).date);
+  const i = diffDays(trip.start, nowIn(zone()).date);
   return i >= 0 && i < trip.days.length ? i : 0;
 }
 
@@ -123,6 +125,7 @@ function render() {
   const focusKey = document.activeElement?.dataset?.key;
   selected = Math.min(selected, trip.days.length - 1);
   renderHeader();
+  renderCountry();
   renderDays();
   renderDay();
   renderTodos();
@@ -132,7 +135,7 @@ function render() {
 
 function renderHeader() {
   const last = dateOf(trip.days.length - 1);
-  const until = diffDays(nowIn(ZONE).date, trip.start);
+  const until = diffDays(nowIn(zone()).date, trip.start);
   const left = trip.todos.filter((t) => !t.done).length;
   document.title = `${trip.title} - 바로트립`;
   $('trip-title').textContent = trip.title;
@@ -143,7 +146,7 @@ function renderHeader() {
 }
 
 function renderDays() {
-  const today = nowIn(ZONE).date;
+  const today = nowIn(zone()).date;
   const { scrollLeft } = $('days');
   $('days').replaceChildren(...trip.days.map((_, i) => {
     const date = dateOf(i);
@@ -171,7 +174,7 @@ function renderDays() {
 function renderDay() {
   const day = { ...trip.days[selected], items: planned(trip.days[selected].items) };
   const date = dateOf(selected);
-  const now = nowIn(ZONE);
+  const now = nowIn(zone());
   const next = date === now.date ? nextItem(day.items, now.time) : null;
   // 제목을 붙이지 않은 날은 날짜를 제목으로 쓴다.
   $('day-date').textContent = day.title ? `${selected + 1}일차, ${full(date)}` : `${selected + 1}일차`;
@@ -437,23 +440,65 @@ $('tax').onclick = () => {
   $('tax-dialog').scrollTop = 0;
 };
 
-/* ---------- 엔화 계산기 ---------- */
+/* ---------- 환율 계산기 ---------- */
 
-const money = { fetched: null };
+// 계산기는 지금 보는 여행의 나라 돈을 원화로 바꾼다. 나라가 바뀌면 글자와 빠른 금액도 바뀐다.
+const money = { cur: null, fetched: null };
+const moneyCountry = () => countryOf(trip);
+// 입력칸 오른쪽 단위: 짧은 이름(엔, 동, 달러)이 있으면 그것, 아니면 기호
+const unitOf = (c) => (c.unit.length <= 2 ? c.unit : c.symbol);
+
+function renderCountry() {
+  const c = moneyCountry();
+  document.body.classList.toggle('no-money', !needsMoney(c));
+  document.body.classList.toggle('not-japan', c.code !== 'JP');
+  if (money.cur === c.currency) return;
+  money.cur = c.currency;
+  money.fetched = cachedRate(c.currency);
+  const title = `${c.unit} → 원화 계산기`;
+  $('money').textContent = c.symbol;
+  $('money').classList.toggle('long', c.symbol.length > 1);
+  $('money').setAttribute('aria-label', title);
+  $('money').title = title;
+  $('money-coin').textContent = c.symbol;
+  $('money-coin').classList.toggle('long', c.symbol.length > 2);
+  $('money-heading').textContent = title;
+  $('money-name').textContent = c.unit;
+  $('money-unit').textContent = unitOf(c);
+  $('money-yen').placeholder = `예: ${formatNumber(c.quick[1] ?? 100)}`;
+  $('money-rate-label').textContent = `환율(${c.per === 1 ? '1' : formatNumber(c.per)}${unitOf(c)}당 원)`;
+  $('money-quick').replaceChildren(...c.quick.map((n) => h('button', {
+    type: 'button', className: 'quiet',
+    onclick: () => { $('money-yen').value = formatNumber(n); showWon(); },
+  }, shortAmount(n))));
+  $('money-yen').value = '';
+  showMoneyCard();
+  if (!needsMoney(c)) return;
+  const cur = c.currency;
+  loadRate(cur).then((got) => {
+    if (!got || money.cur !== cur) return;
+    money.fetched = got;
+    showMoneyCard();
+    if ($('money-dialog').open && document.activeElement !== $('money-rate')) showRate();
+  });
+}
+
+// 환율 입력칸 값: 나라마다 정한 단위당 원
+const perUnit = () => (myRate(money.cur) ?? (money.fetched ? money.fetched.rate * moneyCountry().per : null));
 
 function showWon() {
-  const yen = parseAmount($('money-yen').value);
-  const per100 = parseAmount($('money-rate').value);
+  const amount = parseAmount($('money-yen').value);
+  const per = parseAmount($('money-rate').value);
   $('money-won').textContent = !$('money-yen').value.trim() ? '0원'
-    : Number.isFinite(yen) && per100 > 0 ? `약 ${formatNumber(toWon(yen, per100 / 100))}원`
+    : Number.isFinite(amount) && per > 0 ? `약 ${formatNumber(toWon(amount, per / moneyCountry().per))}원`
       : '숫자를 확인해 주세요';
 }
 
 function showRate() {
-  const mine = myRate();
+  const mine = myRate(money.cur);
   const got = money.fetched;
-  if (mine) $('money-rate').value = formatNumber(mine, 2);
-  else if (got) $('money-rate').value = formatNumber(got.rate * 100, 2);
+  const value = perUnit();
+  if (value) $('money-rate').value = formatNumber(value, value < 1 ? 4 : 2);
   const [, m, d] = got?.date.split('-').map(Number) ?? [];
   $('money-note').textContent = mine ? '직접 적은 환율로 계산합니다.'
     : got ? `${m}월 ${d}일 기준 환율입니다(은행 간 기준값).`
@@ -462,35 +507,31 @@ function showRate() {
   showWon();
 }
 
-// 카드에는 1만 엔이 몇 원인지 보인다. 누르면 계산기가 열린다.
+// 카드에는 자주 쓰는 금액이 몇 원인지 보인다. 누르면 계산기가 열린다.
 function showMoneyCard() {
-  const got = money.fetched ?? cachedRate();
-  const per100 = myRate() ?? (got ? got.rate * 100 : null);
-  $('money-card-won').textContent = per100 ? `약 ${formatNumber(toWon(10000, per100 / 100))}원` : '계산기 열기';
-  $('money-card-note').textContent = per100 ? `100엔 = ${formatNumber(per100, 2)}원${myRate() ? ', 직접 적은 환율' : ''}` : '';
+  const c = moneyCountry();
+  const sample = c.quick[2] ?? c.quick[0] ?? 1;
+  const value = perUnit();
+  $('money-card-amount').textContent = `${formatNumber(sample)}${c.unit}`;
+  $('money-card-won').textContent = value ? `약 ${formatNumber(toWon(sample, value / c.per))}원` : '계산기 열기';
+  $('money-card-note').textContent = value
+    ? `${c.per === 1 ? 1 : formatNumber(c.per)}${unitOf(c)} = ${formatNumber(value, value < 1 ? 4 : 2)}원${myRate(money.cur) ? ', 직접 적은 환율' : ''}` : '';
 }
-showMoneyCard();
-loadRate().then((got) => { if (got) { money.fetched = got; showMoneyCard(); } });
 $('money-dialog').addEventListener('close', showMoneyCard);
 $('money-open').onclick = () => $('money').click();
 
 $('money').onclick = () => {
-  money.fetched ??= cachedRate();
+  renderCountry();
   showRate();
   $('money-dialog').showModal();
   $('money-yen').select();
-  loadRate().then((got) => {
-    if (!got) return;
-    money.fetched = got;
-    if ($('money-dialog').open && document.activeElement !== $('money-rate')) showRate();
-  });
 };
 $('money-yen').oninput = showWon;
 $('money-rate').oninput = () => {
-  const per100 = parseAmount($('money-rate').value);
-  setMyRate(per100 > 0 ? per100 : null);
-  $('money-note').textContent = per100 > 0 ? '직접 적은 환율로 계산합니다.' : '';
-  $('money-reset').hidden = !(per100 > 0 && money.fetched);
+  const per = parseAmount($('money-rate').value);
+  setMyRate(per > 0 ? per : null, money.cur);
+  $('money-note').textContent = per > 0 ? '직접 적은 환율로 계산합니다.' : '';
+  $('money-reset').hidden = !(per > 0 && money.fetched);
   showWon();
 };
 // 엔터를 눌러도 창이 닫히지 않고 휴대폰 자판만 내려간다.
@@ -502,15 +543,9 @@ for (const id of ['money-yen', 'money-rate']) {
   };
 }
 $('money-reset').onclick = () => {
-  setMyRate(null);
+  setMyRate(null, money.cur);
   showRate();
 };
-for (const button of document.querySelectorAll('[data-yen]')) {
-  button.onclick = () => {
-    $('money-yen').value = formatNumber(Number(button.dataset.yen));
-    showWon();
-  };
-}
 
 async function openImage(item) {
   const [img, note, size] = ['image-view', 'image-note', 'image-size'].map($);
@@ -650,12 +685,17 @@ $('edit-day').onclick = () => {
   });
 };
 
+// 나라 고르기 칸. 고른 값은 일정에 저장되어 일행에게도 같게 보인다.
+for (const select of document.querySelectorAll('select[name=country]')) {
+  select.replaceChildren(...COUNTRIES.map((c) => new Option(`${c.name} (${c.currency === 'KRW' ? '환율 없음' : c.unit})`, c.code)));
+}
+
 $('edit-trip').onclick = () => {
-  openDialog('trip-dialog', { title: trip.title, start: trip.start, count: trip.days.length }, {
-    onSave({ title, start, count }) {
+  openDialog('trip-dialog', { title: trip.title, start: trip.start, count: trip.days.length, country: countryOf(trip).code }, {
+    onSave({ title, start, count, country }) {
       const days = resizeDays(trip.days, Number(count));
       const lost = trip.days.length - days.length;
-      commit(normalizeTrip({ ...trip, title, start, days }), {
+      commit(normalizeTrip({ ...trip, title, start, days, country }), {
         message: lost > 0 ? `마지막 ${lost}일을 지웠습니다.` : '여행 정보를 고쳤습니다.', undo: lost > 0,
       });
     },
@@ -814,7 +854,7 @@ $('leave').onclick = () => {
 };
 
 const when = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: ZONE, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
 $('history').onclick = async () => {
@@ -873,7 +913,7 @@ function nextTripCard({ title, start, days, current, onOpen, onDrop }) {
         current ? h('span', { className: 'now' }, '지금 보는 중') : null)),
     // D-day 아래에 '빼기'를 두어 날짜가 한 줄에 들어가게 한다.
     h('div', { className: 'next-side' },
-      h('span', { className: 'count', onclick: onOpen }, countdown(start, days, nowIn(ZONE).date)),
+      h('span', { className: 'count', onclick: onOpen }, countdown(start, days, nowIn(zone()).date)),
       h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기')));
 }
 
@@ -884,7 +924,7 @@ function tripRow({ title, start, days, current, past, onOpen, onDrop }) {
       h('span', { className: 'name' }, title),
       h('span', { className: 'when' }, span(start, days)),
       current ? h('span', { className: 'now' }, '지금 보는 중') : null),
-    past ? null : h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(ZONE).date)),
+    past ? null : h('span', { className: 'count', 'aria-hidden': 'true' }, countdown(start, days, nowIn(zone()).date)),
     onDrop ? h('button', { type: 'button', className: 'drop', 'aria-label': `${title} 목록에서 빼기`, onclick: onDrop }, '빼기') : null);
 }
 
@@ -896,7 +936,7 @@ function canSwitch() {
 }
 
 function renderList() {
-  const today = nowIn(ZONE).date;
+  const today = nowIn(zone()).date;
   const { coming, past } = arrange(readList(), today);
   const shared = (t, extra = {}) => ({
     ...t,
@@ -954,11 +994,19 @@ function renderList() {
 $('list-empty-new').onclick = () => $('new-trip').onclick();
 
 $('new-trip').onclick = () => {
-  openDialog('new-trip-dialog', { title: '', start: addDays(nowIn(ZONE).date, 30), count: 3 }, {
-    async onSave({ title, start, count }) {
+  const form = $('new-trip-dialog').querySelector('form');
+  // 여행 이름에 도시나 나라 이름이 있으면 나라를 미리 고른다. 직접 고르면 그 뒤로는 따라가지 않는다.
+  let picked = false;
+  form.elements.country.onchange = () => { picked = true; };
+  form.elements.title.oninput = () => {
+    const guess = guessCountry(form.elements.title.value);
+    if (!picked && guess) form.elements.country.value = guess;
+  };
+  openDialog('new-trip-dialog', { title: '', start: addDays(nowIn(zone()).date, 30), count: 3, country: 'JP' }, {
+    async onSave({ title, start, count, country }) {
       let fresh;
       try {
-        fresh = normalizeTrip({ title, start, days: resizeDays([], Number(count)), todos: [] });
+        fresh = normalizeTrip({ title, start, country, days: resizeDays([], Number(count)), todos: [] });
       } catch {
         toast('날짜를 확인해 주세요.');
         return;

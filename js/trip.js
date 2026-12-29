@@ -1,4 +1,5 @@
 // 화면과 무관한 일정 데이터 로직. 브라우저와 node 테스트에서 함께 쓴다.
+import { isCountry } from './country.js';
 import { coordsText, parseCoords } from './geo.js';
 
 export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유', idea: '할 만한 것' };
@@ -81,6 +82,8 @@ export function normalizeTrip(raw) {
     title: text(raw.title, 80) || '이름 없는 여행',
     start: raw.start,
     spot: hasSpot ? { name: text(name, 40), lat, lon } : null,
+    // 정하지 않았으면 null(일본으로 본다)
+    country: isCountry(raw.country) ? raw.country : null,
     days: list(raw.days, MAX_DAYS).map((d) => ({
       id: keepId(d?.id),
       title: text(d?.title, 80),
@@ -153,13 +156,14 @@ const pack = (t) => [
   1, t.title, t.start, t.spot ? [t.spot.name, t.spot.lat, t.spot.lon] : 0,
   t.days.map((d) => [d.title, d.note, d.items.map((i) => [i.time, i.title, i.note, i.kind, i.place, i.url, i.done ? 1 : 0, i.route ? 1 : 0, i.coords]), d.zoom]),
   t.todos.map((x) => [x.text, x.done ? 1 : 0]),
+  t.country ?? 0,
 ];
 
 function unpack(p) {
   if (!Array.isArray(p) || p[0] !== 1) throw new Error('지원하지 않는 공유 링크입니다');
-  const [, title, start, spot, days, todos] = p;
+  const [, title, start, spot, days, todos, country] = p;
   return {
-    title, start,
+    title, start, country,
     spot: Array.isArray(spot) ? { name: spot[0], lat: spot[1], lon: spot[2] } : null,
     days: list(days).map((d) => ({
       title: d?.[0], note: d?.[1], zoom: d?.[3],

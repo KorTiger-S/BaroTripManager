@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SOURCES, formatNumber, parseAmount, readRate, toWon } from '../js/money.js';
 
-test('엔화 입력: 쉼표, 전각 숫자, 단위를 읽는다', () => {
+test('금액 입력: 쉼표, 전각 숫자, 단위, 통화 기호를 읽는다', () => {
+  assert.equal(parseAmount('₫50,000동'), 50000);
+  assert.equal(parseAmount('$12.5'), 12.5);
+  assert.equal(parseAmount('RM 30'), 30);
   assert.equal(parseAmount('12,000'), 12000);
   assert.equal(parseAmount(' ¥1500円 '), 1500);
   assert.equal(parseAmount('１２０００'), 12000);

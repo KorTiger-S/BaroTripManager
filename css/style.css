@@ -77,7 +77,7 @@ button { cursor: pointer; }
 .ico-cal { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%225%22 width=%2218%22 height=%2216%22 rx=%223%22/%3E%3Cpath d=%22M3 10h18M8 3v4M16 3v4%22/%3E%3C/svg%3E"); }
 .ico-pin { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z%22/%3E%3Ccircle cx=%2212%22 cy=%229.5%22 r=%222.5%22/%3E%3C/svg%3E"); }
 .ico-check { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%223%22 width=%2218%22 height=%2218%22 rx=%225%22/%3E%3Cpath d=%22M8 12.5l3 3 5-6%22/%3E%3C/svg%3E"); }
-.ico-yen { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M7 4l5 7 5-7M12 11v9M8 13h8M8 16.5h8%22/%3E%3C/svg%3E"); }
+.ico-swap { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 8h14l-4-4M20 16H6l4 4%22/%3E%3C/svg%3E"); }
 .ico-list { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9 6h11M9 12h11M9 18h11%22/%3E%3Ccircle cx=%224.5%22 cy=%226%22 r=%221%22/%3E%3Ccircle cx=%224.5%22 cy=%2212%22 r=%221%22/%3E%3Ccircle cx=%224.5%22 cy=%2218%22 r=%221%22/%3E%3C/svg%3E"); }
 .ico-pen { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3%22/%3E%3C/svg%3E"); }
 .ico-share { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2218%22 cy=%225%22 r=%222.5%22/%3E%3Ccircle cx=%226%22 cy=%2212%22 r=%222.5%22/%3E%3Ccircle cx=%2218%22 cy=%2219%22 r=%222.5%22/%3E%3Cpath d=%22M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4%22/%3E%3C/svg%3E"); }
@@ -228,6 +228,8 @@ body:not(.listing):not(.waiting) { padding-bottom: calc(68px + env(safe-area-ins
 /* 여행 목록을 보는 동안에는 일정 화면을 감춘다. */
 .listing :is(.sign, .topbar, main, footer, .waiting-text) { display: none !important; }
 body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
+/* 원화 나라는 환율 계산기를, 일본이 아니면 일본 면세 안내를 감춘다. */
+.no-money .money-only, .not-japan .japan-only { display: none !important; }
 
 /* 여행 목록 */
 .trip-list { max-width: 720px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) var(--pad) calc(40px + env(safe-area-inset-bottom)); }
@@ -323,6 +325,7 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
   font-weight: 800;
   line-height: 1;
 }
+.yen.long { font-size: 1rem; letter-spacing: -.02em; }
 
 /* 본문: 카드 */
 main {
@@ -583,6 +586,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
   text-align: center;
 }
 .money-preview:hover { background: var(--tint); }
+.coin.long { font-size: 1rem; }
 .coin { flex: none; display: grid; place-items: center; width: 52px; height: 52px; background: var(--tint); color: var(--sign); border-radius: 50%; font-size: 1.375rem; font-weight: 800; }
 .coin.won { background: color-mix(in srgb, var(--stay) 14%, transparent); color: var(--stay); }
 .money-line { display: grid; gap: 2px; min-width: 0; }
@@ -682,7 +686,7 @@ dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px;
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 .money-input { position: relative; display: block; }
-.money-input input:not([type=checkbox]) { padding-right: 40px; text-align: right; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.money-input input:not([type=checkbox]) { padding-right: 64px; text-align: right; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .money-input span { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); color: var(--soft); font-weight: 600; }
 .money-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .money-quick button { padding: 0 8px; }

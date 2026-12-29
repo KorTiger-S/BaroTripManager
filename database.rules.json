@@ -8,6 +8,7 @@
           "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
           "start": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
           "rev": { ".validate": "newData.isNumber()" },
+          "country": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
           "spot": {
             "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "lat": { ".validate": "newData.isNumber()" },

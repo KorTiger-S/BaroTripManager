@@ -26,7 +26,7 @@
     <button type="button" class="go ico-cal" data-go="top" aria-current="page">일정</button>
     <button type="button" class="go ico-pin" data-go="route">지도</button>
     <button type="button" class="go ico-check" data-go="todos">할 일</button>
-    <button type="button" class="go ico-yen" data-go="money">환율</button>
+    <button type="button" class="go ico-swap money-only" data-go="money">환율</button>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
 
@@ -78,7 +78,7 @@
 
   <div class="topbar">
     <nav id="days" class="days" aria-label="날짜 선택"></nav>
-    <button type="button" id="money" class="yen" aria-haspopup="dialog" aria-label="엔화 → 원화 계산기" title="엔화 → 원화 계산기">¥</button>
+    <button type="button" id="money" class="yen money-only" aria-haspopup="dialog">¥</button>
   </div>
 
   <main>
@@ -150,11 +150,11 @@
           <div id="idea-list"></div>
         </details>
       </section>
-      <section class="panel money-card" aria-labelledby="money-card-title">
-        <h2 id="money-card-title" class="card-title ico-yen">환율 계산기</h2>
+      <section class="panel money-card money-only" aria-labelledby="money-card-title">
+        <h2 id="money-card-title" class="card-title ico-swap">환율 계산기</h2>
         <button type="button" id="money-open" class="money-preview" aria-haspopup="dialog">
-          <span class="coin">¥</span>
-          <span class="money-line"><b id="money-card-yen">10,000엔</b><span id="money-card-won">계산기 열기</span></span>
+          <span id="money-coin" class="coin">¥</span>
+          <span class="money-line"><b id="money-card-amount"></b><span id="money-card-won">계산기 열기</span></span>
           <span class="coin won">₩</span>
         </button>
         <p id="money-card-note" class="hint"></p>
@@ -166,7 +166,7 @@
           <button type="button" id="import" class="tile ico-up">파일 불러오기</button>
           <button type="button" id="history" class="tile ico-clock room-only">변경 기록</button>
           <button type="button" id="reset" class="tile ico-undo solo-only">처음 일정으로</button>
-          <button type="button" id="tax" class="tile ico-receipt" aria-haspopup="dialog">일본 면세 안내</button>
+          <button type="button" id="tax" class="tile ico-receipt japan-only" aria-haspopup="dialog">일본 면세 안내</button>
           <button type="button" id="leave" class="tile ico-exit room-only">공유에서 나가기</button>
         </div>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -240,6 +240,7 @@
     <form method="dialog">
       <h2 id="trip-heading">여행 정보 수정</h2>
       <label>여행 이름<input name="title" maxlength="80" required autocomplete="off"></label>
+      <label>나라<select name="country"></select></label>
       <div class="row">
         <label>시작 날짜<input type="date" name="start" required></label>
         <label>여행 일수<input type="number" name="count" min="1" max="60" required></label>
@@ -256,11 +257,12 @@
     <form method="dialog">
       <h2 id="new-trip-heading">새 여행 만들기</h2>
       <label>여행 이름<input name="title" maxlength="80" required autocomplete="off" placeholder="예: 다낭 3박 4일"></label>
+      <label>나라<select name="country"></select></label>
       <div class="row">
         <label>시작 날짜<input type="date" name="start" required></label>
         <label>여행 일수<input type="number" name="count" min="1" max="60" required></label>
       </div>
-      <p class="hint">일행과 함께 고치는 공유 일정으로 만들어집니다. 만든 뒤 '일정 공유'로 초대 링크를 보내세요. 링크를 아는 사람은 누구나 보고 고칠 수 있습니다.</p>
+      <p class="hint">나라에 맞춰 환율 계산기와 날짜 기준 시간이 정해집니다. 일행과 함께 고치는 공유 일정으로 만들어집니다. 만든 뒤 '일정 공유'로 초대 링크를 보내세요. 링크를 아는 사람은 누구나 보고 고칠 수 있습니다.</p>
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" class="primary">만들기</button>
@@ -309,17 +311,12 @@
   <dialog id="money-dialog" class="money" aria-labelledby="money-heading">
     <h2 id="money-heading">엔화 → 원화 계산기</h2>
     <form method="dialog">
-      <label>엔화
-        <span class="money-input"><input id="money-yen" inputmode="decimal" autocomplete="off" placeholder="예: 1500, 1.2만" autofocus><span aria-hidden="true">엔</span></span>
+      <label><span id="money-name">엔화</span>
+        <span class="money-input"><input id="money-yen" inputmode="decimal" autocomplete="off" placeholder="예: 1500, 1.2만" autofocus><span id="money-unit" aria-hidden="true">엔</span></span>
       </label>
-      <div class="money-quick" aria-label="자주 쓰는 금액">
-        <button type="button" class="quiet" data-yen="1000">1천</button>
-        <button type="button" class="quiet" data-yen="5000">5천</button>
-        <button type="button" class="quiet" data-yen="10000">1만</button>
-        <button type="button" class="quiet" data-yen="50000">5만</button>
-      </div>
+      <div id="money-quick" class="money-quick" aria-label="자주 쓰는 금액"></div>
       <p class="money-result" aria-live="polite"><output id="money-won" for="money-yen money-rate">0원</output></p>
-      <label>환율(100엔당 원)
+      <label><span id="money-rate-label">환율(100엔당 원)</span>
         <span class="money-input"><input id="money-rate" inputmode="decimal" autocomplete="off" placeholder="예: 930"><span aria-hidden="true">원</span></span>
       </label>
       <p id="money-note" class="hint"></p>

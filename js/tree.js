@@ -68,6 +68,7 @@ function withPos(entries, old = {}) {
 export function toTree(trip, prev = {}) {
   const tree = { title: trip.title, start: trip.start, rev: trip.rev, days: {} };
   if (trip.spot) tree.spot = { ...trip.spot };
+  if (trip.country) tree.country = trip.country;
   for (const [{ id, items, ...day }, pos] of withPos(trip.days, prev?.days)) {
     tree.days[id] = { ...day, pos };
     if (items.length) {
@@ -118,7 +119,7 @@ export function describeChange(before, after) {
   compare(items(before), items(after), (x) => `${x.day}일차 ${isIdea(x) ? '할 만한 것' : '일정'}`, (x) => x.title);
   compare(todos(before), todos(after), () => '할 일', (x) => x.text);
 
-  const info = (t) => [t.title, t.start, t.days.length];
+  const info = (t) => [t.title, t.start, t.days.length, t.country];
   if (!same(info(before), info(after))) notes.push('여행 정보 수정');
   after.days.forEach((d, i) => {
     const was = before.days.find((x) => x.id === d.id);
