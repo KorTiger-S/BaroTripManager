@@ -836,6 +836,8 @@ body:not(.can-login) .login-only { display: none !important; }
 .account-perks li { display: flex; align-items: center; gap: 10px; }
 .account-perks li::before { --ico-color: var(--sign); }
 .gsi-button { display: flex; justify-content: center; min-height: 44px; margin: 8px 0 14px; }
+/* 구글 단추를 그리기 전 잠깐 보이는 임시 단추의 로고가 커지지 않게 */
+.gsi-button svg { width: 18px; height: 18px; }
 .account-error { margin-bottom: 12px; color: var(--danger); font-weight: 600; }
 .inapp-note { margin: 0 0 14px; padding: 14px; background: color-mix(in srgb, var(--amber) 14%, var(--card)); border-radius: 14px; }
 .inapp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
