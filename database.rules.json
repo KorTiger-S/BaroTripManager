@@ -62,6 +62,7 @@
             "at": { ".validate": "newData.isNumber()" },
             "text": { ".validate": "newData.isString() && newData.val().length <= 200" },
             "who": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "by": { ".validate": "newData.isString() && auth != null && newData.val() === auth.uid" },
             "undo": { ".validate": "newData.isString() && newData.val().length <= 200000" },
             "$other": { ".validate": false }
           }

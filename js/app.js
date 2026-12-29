@@ -1480,10 +1480,13 @@ const when = new Intl.DateTimeFormat('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
-// 기록에는 이름만 남으므로 지금 멤버 중 같은 이름인 사람의 얼굴을 쓴다(같은 이름이 둘이면 첫 글자만).
-// 로그인하지 않고 고친 기록은 빈 얼굴로 둔다.
-function historyFace(who) {
+// 고친 사람의 얼굴: 기록에 남은 사람 번호(by)로 멤버를 찾는다. 번호가 없는 예전 기록은 같은 이름인 멤버
+// (같은 이름이 둘이면 첫 글자만). 로그인하지 않고 고친 기록은 빈 얼굴로 둔다.
+function historyFace({ who, by }) {
+  const member = by && access?.members[by];
+  if (member) return face(member);
   if (!who) return h('span', { className: 'avatar initial nobody', 'aria-hidden': 'true' });
+  if (by) return face({ name: who }); // 멤버에서 빠진 사람
   const same = memberList().filter((m) => m.name === who);
   return face(same.length === 1 ? same[0] : { name: who });
 }
@@ -1497,7 +1500,7 @@ $('history').onclick = async () => {
   try {
     const entries = await room.history();
     show(...(entries.length ? entries : [null]).map((entry) => (entry ? h('li', {},
-      historyFace(entry.who),
+      historyFace(entry),
       h('div', { className: 'what' }, h('time', {}, when.format(entry.at)), entry.who ? h('span', { className: 'who' }, ` · ${entry.who}`) : '', h('p', {}, entry.text)),
       h('button', {
         type: 'button',

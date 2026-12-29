@@ -243,7 +243,7 @@ export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }
       const body = Object.fromEntries(Object.entries(entry.patch).map(([path, v]) => [`trip/${path}`, v]));
       body[`log/${entry.key}`] = { at: { '.sv': 'timestamp' }, text: entry.text, undo: JSON.stringify(entry.undo) };
       const me = account();
-      if (me) body[`log/${entry.key}`].who = (me.name || me.email.split('@')[0]).slice(0, 40);
+      if (me) Object.assign(body[`log/${entry.key}`], { who: (me.name || me.email.split('@')[0]).slice(0, 40), by: me.uid });
       let res;
       try {
         res = await fetch(await authed(id, '', { print: 'silent' }), {
@@ -337,7 +337,7 @@ export function openRoom(id, { onTrip, onStatus, onReject, onAccess = () => {} }
       if (!res.ok) throw new Error(`기록을 읽지 못했습니다 (${res.status})`);
       return Object.entries(await res.json() ?? {})
         .sort(([a], [b]) => (a < b ? 1 : -1))
-        .map(([key, { at, text, undo, who }]) => ({ key, at, text, who: who ?? '', undo: JSON.parse(undo ?? '{}') }));
+        .map(([key, { at, text, undo, who, by }]) => ({ key, at, text, who: who ?? '', by: by ?? '', undo: JSON.parse(undo ?? '{}') }));
     },
     // 로그인하거나 로그아웃하면 토큰을 바꿔 다시 잇는다.
     reconnect() {
