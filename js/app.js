@@ -2042,9 +2042,9 @@ function renderAccount() {
   const count = readList().length;
   const minutes = Math.round((syncState.at - Date.now()) / 60000);
   $('account-sync').textContent = syncState.error
-    || (syncing ? '여행 목록을 맞추는 중입니다.'
-      : syncState.at ? `여행 ${count}개를 계정과 맞췄습니다(${minutes === 0 ? '방금' : ago.format(minutes, 'minute')}). 다른 기기에서 로그인하면 같은 목록이 보입니다.`
-        : '여행 목록을 아직 맞추지 않았습니다.');
+    || (syncing ? '여행 목록을 동기화하는 중입니다.'
+      : syncState.at ? `${minutes === 0 ? '방금' : ago.format(minutes, 'minute')} 여행 ${count}개를 동기화했습니다. 다른 기기에서도 같은 계정으로 로그인하면 이 목록이 그대로 보입니다.`
+        : '아직 동기화하지 않았습니다.');
 }
 
 // 구글 로그인 단추: 창을 열 때 한 번만 불러온다.
@@ -2085,7 +2085,7 @@ async function onCredential({ credential }) {
     if (roomStatus === 'locked') $('account-dialog').close();
     saveProfile(me).catch(() => {});
     await syncAccount();
-    toast(`${me.name || me.email}님, 로그인했습니다. 여행 목록을 계정과 맞췄습니다.`);
+    toast(`${me.name || me.email}님, 로그인했습니다. 여행 목록을 동기화했습니다.`);
   } catch {
     showAccountError('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.');
   }
