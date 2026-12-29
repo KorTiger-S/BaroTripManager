@@ -23,6 +23,7 @@ import {
   saveProfile, setSyncedIds, signIn, signOut, syncedIds,
 } from './account.js';
 import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
+import { CATS, MAX_PEOPLE, settle, wonOf } from './expenses.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import {
   arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
@@ -147,6 +148,7 @@ function render() {
   renderDays();
   renderDay();
   renderTodos();
+  renderExpenses();
   renderIdeas();
   if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
@@ -715,6 +717,7 @@ for (const go of document.querySelectorAll('[data-go]')) {
     if (to === 'packing') return $('packing-open').click();
     if (to === 'top') return scrollTo({ top: 0 });
     if (to === 'todos') $('todo-box').open = true;
+    if (to === 'expenses') $('exp-box').open = true;
     if (to === 'route' && $('route').classList.contains('folded')) foldMap(false);
     $(to).scrollIntoView({ block: 'start' });
   };
@@ -1274,6 +1277,261 @@ async function receiveShared() {
     ? `일행과 함께 보는 일정이 모두에게 "${incoming.title}" 일정으로 바뀝니다.`
     : `"${incoming.title}" 일정으로 바뀌고, 이 기기에서 고친 내용은 사라집니다.`;
   openDialog('incoming-dialog', {}, { onSave: accept });
+}
+
+/* ---------- 여행 경비 ---------- */
+
+const won = (n) => `₩${formatNumber(Math.round(n))}`;
+// 외화 금액: 소수가 있으면 둘째 자리까지
+const curOf = (code) => COUNTRIES.find((c) => c.currency === code) ?? null;
+function money1(amount, cur) {
+  if (cur === 'KRW') return won(amount);
+  const c = curOf(cur);
+  const text = formatNumber(amount, Number.isInteger(amount) ? 0 : 2);
+  return c ? `${c.symbol}${text}` : `${text} ${cur}`;
+}
+const people = () => trip.people ?? [];
+const personOf = (id) => people().find((p) => p.id === id) ?? null;
+// 사람 얼굴: 로그인한 멤버로 불러온 사람은 멤버 사진을 쓴다.
+const personFace = (p) => face(access?.members?.[p.id] ?? { name: p.name });
+
+// 지금 이 기기가 아는 1단위당 원. 직접 적은 환율이 먼저.
+function rateNow(cur) {
+  if (cur === 'KRW') return 1;
+  const c = curOf(cur);
+  const mine = myRate(cur);
+  if (mine && c) return mine / c.per;
+  return cachedRate(cur)?.rate ?? null;
+}
+
+function renderExpenses() {
+  const list = trip.expenses ?? [];
+  const all = people();
+  const result = settle(all, list);
+  $('exp-count').textContent = list.length ? `${list.length}건` : '';
+  $('exp-empty').hidden = list.length > 0;
+  $('exp-total').replaceChildren(
+    h('span', {}, '총 지출'),
+    h('b', {}, won(result.total)),
+    all.length && list.length ? h('span', {}, `${all.length}명, 1인 평균 ${won(result.total / all.length)}`) : null,
+  );
+  $('exp-cats').replaceChildren(...Object.entries(CATS).filter(([k]) => result.byCat[k])
+    .map(([k, label]) => h('span', { className: 'chip' }, `${label} ${won(result.byCat[k])}`)));
+
+  // 정산
+  const settleBox = [];
+  if (!all.length) {
+    settleBox.push(h('p', { className: 'hint' }, '함께 쓰는 사람을 정하면 누가 누구에게 얼마를 보내면 되는지 계산해 드립니다.'));
+  } else if (list.length) {
+    settleBox.push(h('h3', {}, '사람별'),
+      h('ul', { className: 'exp-people' }, ...result.people.map((r) => h('li', {},
+        personFace(r),
+        h('span', { className: 'who' }, r.name, h('small', {}, `낸 돈 ${won(r.paid)} · 쓴 몫 ${won(r.share)}`)),
+        h('span', { className: `bal ${r.balance > 0 ? 'plus' : r.balance < 0 ? 'minus' : ''}` },
+          r.balance > 0 ? `${won(r.balance)} 받기` : r.balance < 0 ? `${won(-r.balance)} 보내기` : '정산 끝')))));
+    settleBox.push(h('h3', {}, '이렇게 보내면 끝'));
+    settleBox.push(result.transfers.length
+      ? h('ul', { className: 'exp-transfers' }, ...result.transfers.map((t) => h('li', {},
+        h('span', {}, `${personOf(t.from)?.name} → ${personOf(t.to)?.name}`), h('b', {}, won(t.amount)))))
+      : h('p', { className: 'hint' }, '보낼 돈이 없습니다.'));
+    if (result.unknown) settleBox.push(h('p', { className: 'hint' }, `낸 사람이 목록에서 빠진 지출 ${won(result.unknown)}은 정산에서 뺐습니다.`));
+    if (result.transfers.length) {
+      settleBox.push(h('button', { type: 'button', className: 'quiet copy ico-share', onclick: () => shareSettle(result) }, '정산 결과 보내기'));
+    }
+  }
+  $('exp-settle').replaceChildren(...settleBox);
+
+  // 지출 목록: 날짜별(날짜 없는 것 먼저), 같은 날은 적은 순서
+  const dates = [...new Set(list.map((e) => e.date))].sort();
+  $('exp-list').replaceChildren(...dates.flatMap((date) => {
+    const day = list.filter((e) => e.date === date);
+    const index = trip.days.findIndex((_, i) => dateOf(i) === date);
+    const label = !date ? '날짜 없음' : index >= 0 ? `${index + 1}일차 ${short(date)}(${weekday(date)})` : `${short(date)}(${weekday(date)})`;
+    return [
+      h('li', { className: 'exp-day' }, h('span', {}, label), h('span', {}, won(day.reduce((sum, e) => sum + wonOf(e), 0)))),
+      ...day.map((e) => {
+        const payer = personOf(e.payer)?.name ?? '알 수 없음';
+        const count = e.split.filter((id) => personOf(id)).length || all.length;
+        return h('li', { className: 'exp-item' }, h('button', { type: 'button', onclick: () => openExpense(e) },
+          h('span', { className: 'cat' }, CATS[e.cat]),
+          h('span', { className: 'what' }, h('b', {}, e.title), h('small', {}, `${payer} 냄${count ? ` · ${count}명이 나눔` : ''}`)),
+          h('span', { className: 'won' }, e.cur === 'KRW' ? won(e.amount) : money1(e.amount, e.cur),
+            e.cur === 'KRW' ? null : h('small', {}, won(wonOf(e))))));
+      }),
+    ];
+  }));
+}
+
+async function shareSettle(result) {
+  const lines = [`[${trip.title}] 여행 경비 정산`, `총 ${won(result.total)} (${people().length}명, 1인 평균 ${won(result.total / people().length)})`, '',
+    ...result.transfers.map((t) => `${personOf(t.from)?.name} → ${personOf(t.to)?.name}: ${won(t.amount)}`)];
+  const text = lines.join('\n');
+  try {
+    if (navigator.share && coarse.matches) await navigator.share({ text });
+    else {
+      await navigator.clipboard.writeText(text);
+      toast('정산 결과를 복사했습니다. 단톡방에 붙여 넣으세요.');
+    }
+  } catch (error) {
+    if (error?.name !== 'AbortError') toast('복사하지 못했습니다.');
+  }
+}
+const coarse = matchMedia('(pointer: coarse)');
+
+function openExpense(e = null) {
+  if (!people().length) {
+    openPeople(() => people().length && openExpense());
+    return;
+  }
+  const form = $('expense-dialog').querySelector('form');
+  const c = countryOf(trip);
+  const curs = [...new Set([c.currency, 'KRW', e?.cur].filter(Boolean))];
+  $('expense-heading').textContent = e ? '지출 수정' : '지출 추가';
+  form.querySelector('[data-act=delete]').hidden = !e;
+  form.elements.cur.replaceChildren(...curs.map((code) => new Option(code === 'KRW' ? '원(₩)' : `${curOf(code)?.unit ?? code}(${curOf(code)?.symbol ?? code})`, code)));
+  form.elements.cur.closest('label').hidden = curs.length < 2;
+  const today = nowIn(zone()).date;
+  const dates = trip.days.map((_, i) => dateOf(i));
+  form.elements.date.replaceChildren(new Option('날짜 없음', ''),
+    ...dates.map((d, i) => new Option(`${i + 1}일차 ${short(d)}(${weekday(d)})`, d)),
+    ...(e?.date && !dates.includes(e.date) ? [new Option(`${short(e.date)}(${weekday(e.date)})`, e.date)] : []));
+  const me = account()?.uid;
+  form.elements.payer.replaceChildren(...people().map((p) => new Option(p.name, p.id)),
+    ...(e && !personOf(e.payer) ? [new Option('알 수 없음(목록에서 빠짐)', e.payer)] : []));
+  $('expense-split').replaceChildren(...people().map((p) => h('label', {},
+    h('input', { type: 'checkbox', name: 'split', value: p.id, checked: !e || !e.split.length || e.split.includes(p.id) }), p.name)));
+  $('expense-cats').replaceChildren(...Object.entries(CATS).map(([k, label]) => h('label', {},
+    h('input', { type: 'radio', name: 'cat', value: k, checked: (e?.cat ?? 'food') === k }), label)));
+  form.elements.title.value = e?.title ?? '';
+  form.elements.amount.value = e ? String(e.amount) : '';
+  form.elements.cur.value = e?.cur ?? (c.currency === 'KRW' ? 'KRW' : c.currency);
+  form.elements.date.value = e ? e.date : (dates.includes(today) ? today : '');
+  form.elements.payer.value = e?.payer ?? (personOf(me) ? me : people()[0].id);
+  // 환율은 나라마다 보이는 단위(100엔 등)로 적고, 1단위당 원으로 저장한다.
+  const perOf = (cur) => curOf(cur)?.per ?? 1;
+  const showRate = (fresh) => {
+    const cur = form.elements.cur.value;
+    $('expense-rate-row').hidden = cur === 'KRW';
+    if (cur === 'KRW') return;
+    const per = perOf(cur);
+    $('expense-rate-unit').textContent = `${per === 1 ? 1 : formatNumber(per)}${curOf(cur)?.unit ?? cur} =`;
+    if (fresh) {
+      const rate = e && e.cur === cur ? e.rate : rateNow(cur);
+      form.elements.rate.value = rate ? String(Math.round(rate * per * 100) / 100) : '';
+    }
+  };
+  const preview = () => {
+    const amount = parseAmount(form.elements.amount.value);
+    const cur = form.elements.cur.value;
+    const rate = cur === 'KRW' ? 1 : parseAmount(form.elements.rate.value) / perOf(cur);
+    $('expense-won').textContent = Number.isFinite(amount) && cur !== 'KRW'
+      ? (Number.isFinite(rate) && rate > 0 ? `≈ ${won(amount * rate)}` : '환율을 적어 주세요. 인터넷에 연결되면 환율 계산기에서 받아 옵니다.')
+      : '';
+  };
+  showRate(true);
+  preview();
+  form.elements.cur.onchange = () => { showRate(true); preview(); };
+  form.elements.amount.oninput = preview;
+  form.elements.rate.oninput = preview;
+  $('split-all').onclick = () => {
+    const boxes = [...form.querySelectorAll('[name=split]')];
+    const on = !boxes.every((b) => b.checked);
+    for (const b of boxes) b.checked = on;
+  };
+  // 외화인데 이 기기가 환율을 아직 모르면 받아 본다.
+  if (form.elements.cur.value !== 'KRW' && !form.elements.rate.value) {
+    loadRate(form.elements.cur.value).then(() => { if (!form.elements.rate.value) { showRate(true); preview(); } }).catch(() => {});
+  }
+  openDialog('expense-dialog', {}, {
+    onSave() {
+      const amount = parseAmount(form.elements.amount.value);
+      const cur = form.elements.cur.value;
+      const rate = cur === 'KRW' ? 1 : parseAmount(form.elements.rate.value) / perOf(cur);
+      if (!Number.isFinite(amount) || !form.elements.title.value.trim()) { toast('내용과 금액을 확인해 주세요.'); return; }
+      if (!(rate > 0)) { toast('환율을 적어 주세요.'); return; }
+      const split = [...form.querySelectorAll('[name=split]:checked')].map((b) => b.value);
+      const next = {
+        id: e?.id ?? crypto.randomUUID(),
+        date: form.elements.date.value,
+        title: form.elements.title.value.trim().slice(0, 80),
+        amount,
+        cur,
+        rate,
+        payer: form.elements.payer.value,
+        // 모두 고르면 비워 둔다(나중에 들어온 사람도 함께 나눈다).
+        split: split.length === people().length ? [] : split,
+        cat: form.querySelector('[name=cat]:checked')?.value ?? 'etc',
+      };
+      change((t) => {
+        t.expenses ??= [];
+        const at = t.expenses.findIndex((x) => x.id === next.id);
+        if (at >= 0) t.expenses[at] = next;
+        else t.expenses.push(next);
+      }, { message: e ? '지출을 고쳤습니다.' : '지출을 적었습니다.', undo: true });
+    },
+    onDelete: () => change((t) => { t.expenses = t.expenses.filter((x) => x.id !== e.id); }, { message: '지출을 지웠습니다.', undo: true }),
+  });
+}
+$('exp-add').onclick = () => openExpense();
+$('exp-people').onclick = () => openPeople();
+
+// 함께 쓰는 사람: 이름만 있으면 된다. 로그인한 멤버는 불러올 수 있다(사진이 함께 보인다).
+function openPeople(then = null) {
+  const draft = people().length ? people().map((p) => ({ ...p })) : suggestPeople();
+  const used = new Set((trip.expenses ?? []).flatMap((e) => [e.payer, ...e.split]));
+  const note = (text) => { $('people-note').textContent = text; };
+  const draw = () => {
+    $('people-list').replaceChildren(...draft.map((p, i) => h('li', {},
+      personFace(p),
+      h('input', { value: p.name, maxLength: 20, 'aria-label': `${i + 1}번째 사람 이름`, oninput: (ev) => { p.name = ev.target.value; } }),
+      h('button', {
+        type: 'button',
+        className: 'remove',
+        onclick: () => {
+          if (used.has(p.id) && !confirm(`${p.name || '이 사람'}님이 낸 지출은 정산에서 빠지고, 나눌 몫은 남은 사람끼리 나눕니다. 뺄까요?`)) return;
+          draft.splice(i, 1);
+          draw();
+        },
+      }, '빼기'))));
+    const missing = memberList().filter((m) => !draft.some((p) => p.id === m.uid));
+    $('people-members').hidden = !missing.length;
+    $('people-members').textContent = `멤버 불러오기 (${missing.length}명)`;
+  };
+  const add = () => {
+    const name = $('people-new').value.trim().slice(0, 20);
+    if (!name) return;
+    if (draft.length >= MAX_PEOPLE) { note(`최대 ${MAX_PEOPLE}명까지 넣을 수 있습니다.`); return; }
+    draft.push({ id: crypto.randomUUID(), name });
+    $('people-new').value = '';
+    note('');
+    draw();
+    $('people-new').focus();
+  };
+  $('people-add').onclick = add;
+  $('people-new').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); add(); } };
+  $('people-members').onclick = () => {
+    for (const m of memberList()) if (!draft.some((p) => p.id === m.uid) && draft.length < MAX_PEOPLE) draft.push({ id: m.uid, name: (m.name || '이름 없음').slice(0, 20) });
+    draw();
+  };
+  $('people-new').value = '';
+  note(people().length ? '' : '처음이라 아는 사람을 먼저 넣어 두었습니다. 고치거나 더하세요.');
+  if (!draft.length) note('');
+  draw();
+  openDialog('people-dialog', {}, {
+    onSave() {
+      add();
+      const next = draft.map((p) => ({ id: p.id, name: p.name.trim().slice(0, 20) })).filter((p) => p.name);
+      change((t) => { t.people = next; }, { message: '함께 쓰는 사람을 정했습니다.' });
+      then?.();
+    },
+  });
+}
+// 처음 정할 때: 멤버가 있으면 멤버, 없으면 로그인한 나
+function suggestPeople() {
+  const members = memberList().map((m) => ({ id: m.uid, name: (m.name || '이름 없음').slice(0, 20) }));
+  if (members.length) return members;
+  const me = account();
+  return me ? [{ id: me.uid, name: (me.name || me.email.split('@')[0]).slice(0, 20) }] : [];
 }
 
 /* ---------- 함께 고치기 ---------- */

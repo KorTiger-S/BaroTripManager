@@ -81,6 +81,17 @@ export function toTree(trip, prev = {}) {
     tree.todos = Object.fromEntries(withPos(trip.todos, prev?.todos)
       .map(([{ id, ...todo }, pos]) => [id, { ...todo, pos }]));
   }
+  if (trip.people?.length) {
+    tree.people = Object.fromEntries(withPos(trip.people, prev?.people)
+      .map(([{ id, ...person }, pos]) => [id, { ...person, pos }]));
+  }
+  if (trip.expenses?.length) {
+    // 나눌 사람은 { id: true }로 둔다(동시에 고쳐도 사람마다 따로 합쳐진다). 날짜가 없으면 빼 둔다.
+    tree.expenses = Object.fromEntries(withPos(trip.expenses, prev?.expenses)
+      .map(([{ id, split, date, ...e }, pos]) => [id, {
+        ...e, ...(date && { date }), ...(split.length && { split: Object.fromEntries(split.map((p) => [p, true])) }), pos,
+      }]));
+  }
   return tree;
 }
 
@@ -95,6 +106,8 @@ export function fromTree(tree) {
     ...tree,
     days: ordered(tree?.days, (d) => Number.isFinite(d.pos)).map((d) => ({ ...d, items: ordered(d.items, (i) => i.title) })),
     todos: ordered(tree?.todos, (t) => t.text),
+    people: ordered(tree?.people, (p) => p.name),
+    expenses: ordered(tree?.expenses, (e) => e.title).map((e) => ({ ...e, split: Object.keys(e.split ?? {}) })),
   });
 }
 
@@ -118,6 +131,9 @@ export function describeChange(before, after) {
   };
   compare(items(before), items(after), (x) => `${x.day}일차 ${isIdea(x) ? '보관소' : '일정'}`, (x) => x.title);
   compare(todos(before), todos(after), () => '할 일', (x) => x.text);
+  const byId = (list) => new Map((list ?? []).map((x) => [x.id, x]));
+  compare(byId(before.expenses), byId(after.expenses), () => '경비', (x) => x.title);
+  compare(byId(before.people), byId(after.people), () => '정산 인원', (x) => x.name);
 
   const info = (t) => [t.title, t.start, t.days.length, t.country];
   if (!same(info(before), info(after))) notes.push('여행 정보 수정');

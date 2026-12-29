@@ -2,9 +2,12 @@
 import { isCountry } from './country.js';
 import { coordsText, parseCoords } from './geo.js';
 
+import { normalizeExpenses, normalizePeople } from './expenses.js';
+
 export const KINDS = { move: '이동', stay: '숙소', food: '식사', see: '관광', free: '자유', idea: '일정 보관소' };
 export const ZOOMS = { 0: '자동', 9: '섬 전체', 10: '여러 도시', 12: '한 도시', 14: '동네' };
-export const REVISION = 2;
+// 일정 형식 버전. 3: 여행 경비. 서버는 낮은 버전의 저장을 받지 않아, 예전 앱이 모르는 내용을 지우지 못한다.
+export const REVISION = 3;
 export const MAX_DAYS = 60;
 export const MAX_STOPS = 10;
 const MAX_LIST = 200;
@@ -128,6 +131,9 @@ export function normalizeTrip(raw) {
     todos: list(raw.todos)
       .map((t) => ({ id: keepId(t?.id), text: text(t?.text, 300), done: Boolean(t?.done) }))
       .filter((t) => t.text),
+    // 여행 경비: 함께 쓰는 사람과 지출
+    people: normalizePeople(raw.people),
+    expenses: normalizeExpenses(raw.expenses),
   };
 }
 

@@ -28,6 +28,7 @@
     <button type="button" class="go ico-cal" data-go="top" aria-current="page">일정</button>
     <button type="button" class="go ico-pin" data-go="route">지도</button>
     <button type="button" class="go ico-check" data-go="todos">할 일</button>
+    <button type="button" class="go ico-wallet wide-only" data-go="expenses">경비</button>
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
@@ -35,6 +36,7 @@
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
       <button type="button" class="ico-bookmark" data-go="manage">여행 관리</button>
       <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
+      <button type="button" class="ico-wallet" data-go="expenses">여행 경비</button>
       <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
     </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
@@ -185,6 +187,28 @@
     </section>
     </div>
     </div>
+
+    <!-- 여행 경비: 누가 얼마를 냈는지 적으면 누가 누구에게 얼마를 보내면 되는지 계산한다. -->
+    <section id="expenses" class="panel expenses" aria-labelledby="exp-title" tabindex="-1">
+      <details id="exp-box" open>
+        <summary><h2 id="exp-title" class="card-title ico-wallet">여행 경비</h2><span id="exp-count" class="count-chip"></span><span class="fold"></span></summary>
+        <div class="exp-body">
+          <div class="exp-left">
+            <div id="exp-total" class="exp-total"></div>
+            <div id="exp-cats" class="exp-cats"></div>
+            <div class="exp-actions">
+              <button type="button" id="exp-add" class="primary ico-plus">지출 추가</button>
+              <button type="button" id="exp-people" class="quiet ico-user">함께 쓰는 사람</button>
+            </div>
+            <div id="exp-settle" class="exp-settle"></div>
+          </div>
+          <div class="exp-right">
+            <ul id="exp-list" class="exp-list"></ul>
+            <p id="exp-empty" class="hint">밥값, 교통비, 숙소비처럼 누가 얼마를 냈는지 적어 두세요. 여행이 끝나면 누가 누구에게 얼마를 보내면 되는지 알려 드립니다.</p>
+          </div>
+        </div>
+      </details>
+    </section>
 
     <div class="extras">
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
@@ -370,6 +394,55 @@
       <div class="dialog-actions">
         <button value="save" class="quiet">내 일정으로 바꾸기</button>
         <button type="button" data-act="cancel" class="primary" autofocus>공유 일정 보기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="expense-dialog" aria-labelledby="expense-heading">
+    <form method="dialog">
+      <h2 id="expense-heading">지출 추가</h2>
+      <label>내용<input name="title" maxlength="80" required autocomplete="off" placeholder="예: 저녁 라멘, 공항 택시"></label>
+      <div class="row">
+        <label>금액<input name="amount" inputmode="decimal" required autocomplete="off" placeholder="0"></label>
+        <label>통화<select name="cur"></select></label>
+      </div>
+      <p id="expense-won" class="hint" aria-live="polite"></p>
+      <label id="expense-rate-row" class="rate-row">환율<span class="rate-field"><span id="expense-rate-unit"></span><input name="rate" inputmode="decimal" autocomplete="off"><span>원</span></span></label>
+      <div class="row">
+        <label>날짜<select name="date"></select></label>
+        <label>낸 사람<select name="payer"></select></label>
+      </div>
+      <fieldset class="split-field">
+        <legend>나눌 사람 <button type="button" id="split-all" class="text-btn">모두</button></legend>
+        <div id="expense-split" class="split-list"></div>
+      </fieldset>
+      <fieldset class="cat-field">
+        <legend>분류</legend>
+        <div id="expense-cats" class="cat-list"></div>
+      </fieldset>
+      <div class="dialog-actions">
+        <button type="button" data-act="delete" class="danger">삭제</button>
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="people-dialog" aria-labelledby="people-heading">
+    <form method="dialog">
+      <h2 id="people-heading">함께 쓰는 사람</h2>
+      <p class="hint">경비를 나눌 사람입니다. 로그인하지 않은 일행도 이름만 적으면 됩니다.</p>
+      <ul id="people-list" class="people-list"></ul>
+      <div class="people-add">
+        <label class="sr" for="people-new">이름</label>
+        <input id="people-new" maxlength="20" autocomplete="off" placeholder="이름 입력">
+        <button type="button" id="people-add" class="quiet">추가</button>
+      </div>
+      <button type="button" id="people-members" class="text-btn" hidden>멤버 불러오기</button>
+      <p id="people-note" class="hint" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">저장</button>
       </div>
     </form>
   </dialog>
