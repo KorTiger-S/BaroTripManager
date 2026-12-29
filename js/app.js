@@ -150,6 +150,12 @@ function renderHeader() {
     `${trip.start.slice(0, 4)}년 ${short(trip.start)}(${weekday(trip.start)}) ~ ${short(last)}(${weekday(last)})`;
   $('dday').textContent = until > 0 ? `D-${until}` : -until < trip.days.length ? `${1 - until}일차` : '다녀옴';
   $('todo-jump').textContent = left ? `할 일 ${left}개 남음` : trip.todos.length ? '할 일 모두 완료' : '할 일 추가';
+  // 표지 사진이 있으면 하늘 그림 대신 머리말 배경으로 쓴다.
+  const photo = coverPhoto(room?.id ?? 'local');
+  const face = document.querySelector('.sign .sign-face');
+  face.classList.toggle('has-photo', Boolean(photo));
+  if (photo) face.style.setProperty('--photo', `url("${photo}")`);
+  else face.style.removeProperty('--photo');
 }
 
 function renderDays() {
@@ -1277,7 +1283,10 @@ function joinRoom(id) {
       const spotChanged = first || JSON.stringify(next.spot) !== JSON.stringify(trip.spot);
       trip = next;
       remember(summary(id, next));
-      if (first) selected = initialDay();
+      if (first) {
+        selected = initialDay();
+        refreshCovers([id]);
+      }
       document.body.classList.remove('waiting');
       render();
       if (spotChanged) refreshForecast();
@@ -1474,7 +1483,10 @@ async function refreshCovers(ids) {
       changed = true;
     }
   }));
-  if (changed && listing()) renderList();
+  if (changed) {
+    if (listing()) renderList();
+    else render();
+  }
 }
 
 const PAGE = 5;

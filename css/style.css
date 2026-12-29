@@ -214,6 +214,13 @@ body:not(.waiting) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   border-radius: 26px;
   box-shadow: var(--shadow);
 }
+/* 표지 사진이 있으면 머리말 배경으로. 글자가 잘 보이게 아래쪽을 어둡게 덮는다. */
+.sign-face.has-photo {
+  background:
+    linear-gradient(180deg, rgb(0 15 40 / .12) 0%, rgb(0 15 40 / .2) 40%, rgb(0 15 40 / .62) 100%),
+    var(--photo) center / cover no-repeat,
+    var(--sky);
+}
 .sign h1 { font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.2; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px 12px rgb(0 20 60 / .35); }
 .sign-main { display: grid; justify-items: start; gap: 6px; min-width: 0; }
 .sign-main p { font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgb(0 20 60 / .4); }
