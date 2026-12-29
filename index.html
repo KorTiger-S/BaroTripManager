@@ -199,8 +199,19 @@
       <h2 id="item-heading"></h2>
       <div class="row">
         <label>날짜<select name="day"></select></label>
-        <label>시간<input type="time" name="time"></label>
+        <div class="time-field">
+          <label for="clock">시간</label>
+          <div class="clock">
+            <div class="ampm" role="group" aria-label="오전 오후">
+              <button type="button" data-pm="0" aria-pressed="true">오전</button>
+              <button type="button" data-pm="1" aria-pressed="false">오후</button>
+            </div>
+            <input id="clock" inputmode="numeric" autocomplete="off" placeholder="9:30" aria-describedby="clock-note">
+          </div>
+          <input type="hidden" name="time">
+        </div>
       </div>
+      <p id="clock-note" class="hint clock-note"></p>
       <label>제목<input name="title" maxlength="120" required autocomplete="off"></label>
       <div class="place">
         <label for="place">장소</label>

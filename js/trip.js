@@ -39,6 +39,40 @@ export const weekday = (date) => '일월화수목금토'[new Date(`${date}T00:00
 
 export const newDay = () => ({ id: crypto.randomUUID(), title: '', note: '', zoom: 0, items: [] });
 
+// 직접 적은 시간을 읽는다. '930', '9:30', '1430', '14시 30분', '오후 2시', '2pm' 모두 된다.
+// pm은 오전/오후 단추의 지금 값이다. 글자에 오전/오후가 있거나 13시 이상이면 그것을 따른다.
+// 12시만 적으면 낮 12시로 본다. 비었으면 { time: '' }, 읽을 수 없으면 null.
+export function parseClock(input, pm = false) {
+  let s = String(input ?? '').toLowerCase()
+    .replace(/[０-９：]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/\s/g, '');
+  if (!s) return { time: '', pm };
+  let marked = null;
+  if (/^(오전|am|a\.m\.)|(오전|am|a\.m\.)$/.test(s)) marked = false;
+  if (/^(오후|pm|p\.m\.)|(오후|pm|p\.m\.)$/.test(s)) marked = true;
+  s = s.replace(/오전|오후|a\.m\.|p\.m\.|am|pm/g, '').replace(/반$/, '30').replace(/분$/, '');
+  const m = /^(\d{1,2})(?:[:.시h](\d{1,2})?)?$/.exec(s) ?? /^(\d{1,2})(\d{2})$/.exec(s);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2] ?? 0);
+  if (hour > 23 || minute > 59) return null;
+  if (hour === 0 || hour >= 13) {
+    if (marked === false && hour >= 13) return null;
+    pm = hour >= 12;
+  } else {
+    pm = marked ?? (hour === 12 ? true : pm);
+    if (hour === 12) hour = pm ? 12 : 0;
+    else if (pm) hour += 12;
+  }
+  return { time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`, pm };
+}
+
+// 'HH:MM'을 오전/오후와 12시간 글자로. 예: '14:05' → { pm: true, text: '2:05' }
+export function clockText(time) {
+  const [h, m] = time.split(':').map(Number);
+  return { pm: h >= 12, text: `${h % 12 || 12}:${String(m).padStart(2, '0')}` };
+}
+
 export function normalizeItem(raw = {}) {
   const at = parseCoords(text(raw.coords, 40));
   const coords = at ? coordsText(at) : ''; // 지도에서 고른 위치. 없으면 place로 찾는다.

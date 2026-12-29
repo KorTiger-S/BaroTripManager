@@ -1,6 +1,6 @@
 import {
   KINDS, MAX_STOPS, ZOOMS, addDays, decodeTrip, diffDays, directionsUrl, encodeTrip, mapEmbedUrl, mapBaseUrl,
-  isIdea, nextItem, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
+  clockText, isIdea, nextItem, parseClock, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
 import { SEED, upgradeSaved } from './seed.js';
 import { h } from './dom.js';
@@ -635,7 +635,13 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
     time: '', title: '', note: '', place: '', coords: '', url: '', route: true,
   };
   // 보관소 항목에는 날짜와 시간이 없다.
-  const dated = () => { form.elements.day.closest('.row').hidden = form.elements.kind.value === 'idea'; };
+  const dated = () => {
+    const idea = form.elements.kind.value === 'idea';
+    form.elements.day.closest('.row').hidden = idea;
+    // 숨긴 시간 칸이 잘못된 값으로 저장을 막지 않게 비운다.
+    if (idea) { $('clock').value = ''; readClock(); }
+    $('clock-note').hidden = idea;
+  };
   form.elements.kind.onchange = dated;
   openDialog('item-dialog', { day: from, time, title, kind: as, note, place, coords, url, route }, {
     onClose: closePicker,
@@ -674,6 +680,53 @@ function openItem(item = null, { day = selected, kind: as = item?.kind ?? 'see' 
     known,
   });
   dated();
+  setClock(time);
+}
+
+/* 시간 칸: 숫자로 적고 오전/오후는 단추로 고른다. 실제 값은 숨은 time 칸에 'HH:MM'으로 둔다. */
+const clockForm = () => $('item-dialog').querySelector('form');
+let clockPm = false;
+function showPm(pm) {
+  clockPm = pm;
+  for (const b of document.querySelectorAll('.ampm button')) b.setAttribute('aria-pressed', String((b.dataset.pm === '1') === pm));
+}
+function setClock(time) {
+  const shown = time ? clockText(time) : { pm: clockPm, text: '' };
+  showPm(shown.pm);
+  $('clock').value = shown.text;
+  readClock();
+}
+// 적은 글자를 읽어 숨은 칸에 넣고, 어떻게 저장될지 아래에 알려 준다.
+function readClock() {
+  const got = parseClock($('clock').value, clockPm);
+  const hidden = clockForm().elements.time;
+  if (!got) {
+    hidden.value = '';
+    $('clock').setCustomValidity('시간을 확인해 주세요. 예: 9:30, 1430');
+    $('clock-note').textContent = '시간을 확인해 주세요. 예: 9:30, 1430, 오후 2시';
+    return null;
+  }
+  $('clock').setCustomValidity('');
+  hidden.value = got.time;
+  if (got.time) showPm(got.pm);
+  $('clock-note').textContent = got.time ? `${got.pm ? '오후' : '오전'} ${clockText(got.time).text}에 넣습니다.` : '';
+  return got;
+}
+$('clock').oninput = readClock;
+// 칸을 벗어나면 12시간 글자로 정리한다. 예: 1430 → 2:30 (오후)
+$('clock').onblur = () => {
+  const got = readClock();
+  if (got?.time) $('clock').value = clockText(got.time).text;
+};
+for (const b of document.querySelectorAll('.ampm button')) {
+  b.onclick = () => {
+    const pm = b.dataset.pm === '1';
+    const got = parseClock($('clock').value, clockPm);
+    showPm(pm);
+    // 이미 적은 시각은 같은 시·분으로 오전/오후만 바꾼다.
+    if (got?.time) $('clock').value = clockText(got.time).text;
+    readClock();
+  };
 }
 
 // 이 여행에 이미 쓴 장소. 같은 곳을 다시 넣을 때 검색하지 않고 고른다.

@@ -170,3 +170,31 @@ test('구글 지도 주소에서 이름과 좌표를 읽는다', () => {
     assert.equal(parseMapLink(other), null, other);
   }
 });
+
+test('직접 적은 시간을 읽는다', async () => {
+  const { parseClock, clockText } = await import('../js/trip.js');
+  const t = (s, pm = false) => parseClock(s, pm)?.time ?? null;
+  assert.equal(t('930'), '09:30');
+  assert.equal(t('9:30'), '09:30');
+  assert.equal(t('9:30', true), '21:30');
+  assert.equal(t('1430'), '14:30');
+  assert.equal(t('14'), '14:00');
+  assert.equal(t('2', true), '14:00');
+  assert.equal(t('오후 2시 30분'), '14:30');
+  assert.equal(t('오전 9시 반', true), '09:30');
+  assert.equal(t('2pm'), '14:00');
+  assert.equal(t('12'), '12:00');
+  assert.equal(t('오전 12시'), '00:00');
+  assert.equal(t('0:15'), '00:15');
+  assert.equal(t('１４：００'), '14:00');
+  assert.equal(t(''), '');
+  assert.equal(t('25'), null);
+  assert.equal(t('9:75'), null);
+  assert.equal(t('오전 14시'), null);
+  assert.equal(t('abc'), null);
+  assert.equal(parseClock('14').pm, true);
+  assert.equal(parseClock('9', true).pm, true);
+  assert.deepEqual(clockText('14:05'), { pm: true, text: '2:05' });
+  assert.deepEqual(clockText('00:30'), { pm: false, text: '12:30' });
+  assert.deepEqual(clockText('12:00'), { pm: true, text: '12:00' });
+});
