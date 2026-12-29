@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.frankfurter.dev https://open.er-api.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data: https://lh3.googleusercontent.com; connect-src 'self' https://api.open-meteo.com https://api.frankfurter.dev https://open.er-api.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com/gsi/; frame-src https://www.google.com https://accounts.google.com/gsi/; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#eef3fb" media="(prefers-color-scheme: light)">
@@ -28,12 +28,14 @@
     <button type="button" class="go ico-check" data-go="todos">할 일</button>
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
+    <button type="button" class="go ico-user wide-only login-only" data-go="account">내 계정</button>
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
     <div id="more-sheet" class="more-sheet" hidden>
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
       <button type="button" class="ico-bookmark" data-go="manage">여행 관리</button>
       <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
       <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
+      <button type="button" class="ico-user login-only" data-go="account">내 계정</button>
     </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
@@ -69,6 +71,7 @@
       </div>
       <img class="list-bear" src="icons/bear.png" alt="" width="136" height="155">
       <button type="button" id="new-trip" class="new-trip ico-plus">새 여행 만들기</button>
+      <button type="button" id="account-chip" class="account-chip" data-go="account" hidden></button>
     </div>
     <div class="list-tools">
       <div id="list-filters" class="filters" role="group" aria-label="여행 고르기">
@@ -346,6 +349,49 @@
         <button type="button" data-act="cancel" class="primary" autofocus>공유 일정 보기</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-heading">
+    <div id="account-out">
+      <h2 id="account-heading">Google로 로그인</h2>
+      <ul class="account-perks">
+        <li class="ico-list">내 여행 목록이 휴대폰과 PC에서 똑같이 보여요</li>
+        <li class="ico-device">기기를 바꿔도 목록이 그대로 남아요</li>
+        <li class="ico-send">공유 일정은 지금처럼 초대 링크로 함께 써요</li>
+      </ul>
+      <div id="inapp-note" class="inapp-note" hidden>
+        <p><b>이 앱 안의 브라우저에서는 구글 로그인이 막혀 있어요.</b> Chrome이나 Safari 같은 브라우저로 열어 로그인해 주세요.</p>
+        <div class="inapp-actions">
+          <button type="button" id="open-outside" class="primary">다른 브라우저로 열기</button>
+          <button type="button" id="copy-link" class="quiet">링크 복사</button>
+        </div>
+      </div>
+      <div id="gsi-button" class="gsi-button"></div>
+      <p id="account-error" class="account-error" role="alert" hidden></p>
+      <p class="hint">로그인하면 구글 계정의 이름, 이메일, 프로필 사진을 받아 여행 목록을 맞추는 데만 씁니다. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+    </div>
+    <div id="account-in" hidden>
+      <div class="account-me">
+        <img id="account-photo" class="avatar" alt="" width="56" height="56" referrerpolicy="no-referrer">
+        <span id="account-initial" class="avatar initial" aria-hidden="true"></span>
+        <div>
+          <h2 id="account-name"></h2>
+          <p id="account-email" class="hint"></p>
+        </div>
+      </div>
+      <p id="account-sync" class="account-sync" role="status"></p>
+      <div class="account-actions">
+        <button type="button" id="account-sync-now" class="quiet ico-undo">지금 맞추기</button>
+        <button type="button" id="sign-out" class="quiet ico-exit">로그아웃</button>
+      </div>
+      <details class="account-danger">
+        <summary>계정 삭제</summary>
+        <p>계정에 둔 여행 목록과 프로필을 지우고 로그인 계정도 지웁니다. 공유 일정 자체와 이 기기의 목록은 남습니다.</p>
+        <button type="button" id="delete-account" class="danger">계정 삭제</button>
+      </details>
+      <p class="hint"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+    </div>
+    <div class="dialog-actions"><button type="button" id="account-close" class="primary">닫기</button></div>
   </dialog>
 
   <dialog id="packing-dialog" class="packing-dialog" aria-labelledby="packing-heading">

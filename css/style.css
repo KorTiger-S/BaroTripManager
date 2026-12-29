@@ -100,6 +100,7 @@ button { cursor: pointer; }
 .ico-prev { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 6-6 6 6 6%22/%3E%3C/svg%3E"); }
 
 .ico-bag { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%227%22 width=%2216%22 height=%2213%22 rx=%223%22/%3E%3Cpath d=%22M9 7V5a3 3 0 0 1 6 0v2M4 12h16%22/%3E%3C/svg%3E"); }
+.ico-user { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%228%22 r=%224%22/%3E%3Cpath d=%22M4 21a8 8 0 0 1 16 0%22/%3E%3C/svg%3E"); }
 /* 메뉴: 휴대폰은 아래 탭, 넓은 화면은 왼쪽 */
 .rail {
   position: fixed;
@@ -787,6 +788,44 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .cover-edit .hint { grid-column: 1 / -1; }
 
 .text-btn { min-height: 32px; padding: 0 4px; background: none; border: 0; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 계정 */
+body:not(.can-login) .login-only { display: none !important; }
+.account-chip {
+  position: absolute; z-index: 2; top: 16px; left: 16px;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; max-width: 46%; padding: 0 16px 0 6px;
+  background: rgb(255 255 255 / .92); color: #1b2433; border: 0; border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 20 60 / .12); font-weight: 700;
+}
+.account-chip.out { padding-left: 14px; }
+.account-chip .avatar { width: 32px; height: 32px; font-size: .9375rem; }
+.account-chip span.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+.avatar.initial { display: grid; place-items: center; background: var(--sign); color: #fff; font-weight: 800; font-size: 1.375rem; }
+.account-dialog { width: min(440px, calc(100vw - 24px)); }
+.account-perks { display: grid; gap: 10px; margin: 16px 0; }
+.account-perks li { display: flex; align-items: center; gap: 10px; }
+.account-perks li::before { --ico-color: var(--sign); }
+.gsi-button { display: flex; justify-content: center; min-height: 44px; margin: 8px 0 14px; }
+.account-error { margin-bottom: 12px; color: var(--danger); font-weight: 600; }
+.inapp-note { margin: 0 0 14px; padding: 14px; background: color-mix(in srgb, var(--amber) 14%, var(--card)); border-radius: 14px; }
+.inapp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.account-me { display: flex; align-items: center; gap: 14px; }
+.account-me h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.account-sync { margin-top: 16px; padding: 12px 14px; background: var(--tint); border-radius: 14px; font-size: .9375rem; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.account-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.account-danger { margin-top: 18px; }
+.account-danger summary { min-height: 44px; display: flex; align-items: center; color: var(--soft); cursor: pointer; }
+.account-danger p { margin: 4px 0 10px; color: var(--soft); font-size: .9375rem; }
+.account-danger .danger { margin: 0 0 12px; }
+@media (max-width: 599px) {
+  .account-chip { top: 14px; left: 14px; }
+  .account-chip .label { display: none; }
+  .account-chip.out .label { display: inline; }
+  .account-chip:not(.out) { padding: 4px; }
+}
 
 /* 준비물 체크리스트 */
 .packing-dialog { width: min(560px, calc(100vw - 24px)); }

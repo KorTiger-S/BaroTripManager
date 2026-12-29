@@ -54,3 +54,20 @@ test('새 공유 일정 번호는 링크 형식에 맞고 매번 다르다', () 
     { id: a, title: 'T', start: '2027-01-01', days: 2, at: 5, country: 'JP', place: '나하', todo: [1, 2] });
   assert.deepEqual(summary(a, { title: 'T', start: '2027-01-01', days: [{}], todos: [], country: null, spot: null }, 5).todo, [0, 0]);
 });
+
+test('계정 목록 합치기: 새로 연 것은 올리고, 다른 기기에서 뺀 것은 뺀다', async () => {
+  const { mergeLists } = await import('../js/library.js');
+  const e = (n, at) => ({ id: id(n), title: `여행 ${n}`, start: '2027-03-01', days: 3, at });
+  const local = [e(1, 50), e(2, 10), e(3, 5)];
+  const cloud = [e(1, 40), e(2, 20), e(4, 30)];
+  // 처음 로그인(맞춘 적 없음): 모두 합친다
+  let r = mergeLists(local, cloud, []);
+  assert.deepEqual(r.list.map((t) => t.id), [id(1), id(4), id(2), id(3)]);
+  assert.deepEqual(r.upload.map((t) => t.id), [id(1), id(3)]); // 1은 이 기기 쪽이 더 최근, 3은 새것
+  assert.equal(r.list.find((t) => t.id === id(2)).at, 20);
+  // 3은 예전에 맞췄는데 계정에 없다 → 다른 기기에서 뺀 것
+  r = mergeLists(local, cloud, [id(1), id(2), id(3)]);
+  assert.deepEqual(r.list.map((t) => t.id).sort(), [id(1), id(2), id(4)].sort());
+  assert.deepEqual(r.upload.map((t) => t.id), [id(1)]);
+  assert.deepEqual(mergeLists([], [], []).list, []);
+});

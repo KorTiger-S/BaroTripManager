@@ -64,6 +64,32 @@
         },
         "$other": { ".validate": false }
       }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "profile": {
+          "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "photo": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "$other": { ".validate": false }
+        },
+        "trips": {
+          "$id": {
+            ".validate": "$id.length >= 22 && $id.length <= 64 && newData.hasChildren(['title', 'start', 'days', 'at'])",
+            "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "start": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+            "days": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60" },
+            "at": { ".validate": "newData.isNumber()" },
+            "country": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
+            "place": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "done": { ".validate": "newData.isNumber()" },
+            "total": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
     }
   }
 }

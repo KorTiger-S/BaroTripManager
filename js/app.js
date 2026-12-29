@@ -18,9 +18,15 @@ import { describeChange } from './tree.js';
 import {
   ROOM_ID, cachedRoom, canSync, createRoom, getCover, openRoom, putCover,
 } from './sync.js';
+import {
+  account, AuthError, canLogin, clientId, cloudList, deleteAccount, dropCloud, inAppBrowser, putCloud,
+  saveProfile, setSyncedIds, signIn, signOut, syncedIds,
+} from './account.js';
 import { coverPhoto, coverSynced, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
-import { arrange, countdown, dropTrip, known, newRoomId, readList, remember, summary } from './library.js';
+import {
+  arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
+} from './library.js';
 
 const STORE = 'baro-trip:v1';
 const RESUME = 'baro-trip:day';
@@ -690,6 +696,7 @@ $('map-fold').onclick = () => foldMap($('map-fold').getAttribute('aria-expanded'
 for (const go of document.querySelectorAll('[data-go]')) {
   go.onclick = () => {
     const to = go.dataset.go;
+    if (to === 'account') { closeMore(); return openAccount(); }
     // 여행 목록에서는 지금 여행으로 돌아간 뒤 그 상자로 간다.
     if (listing()) {
       if (room) location.hash = `#r=${room.id}`;
@@ -1733,6 +1740,193 @@ async function keepFresh() {
     registration.update().catch(() => {});
   });
 }
+
+/* ---------- 구글 로그인(여행 목록 맞추기) ---------- */
+
+document.body.classList.toggle('can-login', canLogin);
+const PENDING = 'baro-trip:account-drops';
+const pendingDrops = () => { try { return JSON.parse(localStorage.getItem(PENDING)) ?? []; } catch { return []; } };
+const setPendingDrops = (ids) => { try { localStorage.setItem(PENDING, JSON.stringify(ids)); } catch { /* 다음에 */ } };
+let syncState = { at: 0, error: '' };
+
+function renderAccountChip() {
+  const me = account();
+  const chip = $('account-chip');
+  chip.hidden = !canLogin;
+  chip.classList.toggle('out', !me);
+  if (!me) {
+    chip.replaceChildren(h('span', { className: 'label' }, '로그인'));
+    chip.setAttribute('aria-label', 'Google로 로그인');
+    return;
+  }
+  chip.replaceChildren(avatar(me), h('span', { className: 'label' }, me.name || me.email));
+  chip.setAttribute('aria-label', `내 계정: ${me.name || me.email}`);
+}
+function avatar(me) {
+  return me.photo
+    ? h('img', { className: 'avatar', src: me.photo, alt: '', referrerPolicy: 'no-referrer' })
+    : h('span', { className: 'avatar initial', 'aria-hidden': 'true' }, (me.name || me.email || '?').slice(0, 1));
+}
+
+// 이 기기의 여행 목록과 계정의 목록을 맞춘다.
+let syncing = null;
+function syncAccount() {
+  if (!canLogin || !account()) return Promise.resolve();
+  syncing ??= (async () => {
+    try {
+      for (const id of pendingDrops()) await dropCloud(id);
+      setPendingDrops([]);
+      const { list, upload } = mergeLists(readList(), await cloudList(), syncedIds());
+      for (const t of upload) await putCloud(t);
+      writeList(list);
+      setSyncedIds(list.map((t) => t.id));
+      syncState = { at: Date.now(), error: '' };
+    } catch (error) {
+      syncState = { ...syncState, error: error instanceof AuthError && error.code === 'SIGNED_OUT' ? '' : '인터넷 연결을 확인해 주세요. 연결되면 다시 맞춥니다.' };
+    } finally {
+      syncing = null;
+      renderAccountChip();
+      if (listing()) renderList();
+      if ($('account-dialog').open) renderAccount();
+    }
+  })();
+  return syncing;
+}
+
+// 목록이 바뀌면 바로 계정에도 반영한다. 실패하면 다음에 맞출 때 다시 한다.
+onListChange(({ put, drop }) => {
+  if (!canLogin || !account()) return;
+  if (put) {
+    putCloud(put).then(() => setSyncedIds([...new Set([...syncedIds(), put.id])])).catch(() => {});
+  }
+  if (drop) {
+    setSyncedIds(syncedIds().filter((id) => id !== drop));
+    dropCloud(drop).catch(() => setPendingDrops([...new Set([...pendingDrops(), drop])]));
+  }
+});
+
+const ago = new Intl.RelativeTimeFormat('ko', { numeric: 'auto' });
+function renderAccount() {
+  const me = account();
+  $('account-out').hidden = Boolean(me);
+  $('account-in').hidden = !me;
+  if (!me) {
+    const inApp = inAppBrowser();
+    $('inapp-note').hidden = !inApp;
+    $('gsi-button').hidden = Boolean(inApp);
+    return;
+  }
+  $('account-name').textContent = me.name || '이름 없음';
+  $('account-email').textContent = me.email;
+  $('account-photo').hidden = !me.photo;
+  if (me.photo) $('account-photo').src = me.photo;
+  $('account-initial').hidden = Boolean(me.photo);
+  $('account-initial').textContent = (me.name || me.email || '?').slice(0, 1);
+  const count = readList().length;
+  const minutes = Math.round((syncState.at - Date.now()) / 60000);
+  $('account-sync').textContent = syncState.error
+    || (syncing ? '여행 목록을 맞추는 중입니다.'
+      : syncState.at ? `여행 ${count}개를 계정과 맞췄습니다(${minutes === 0 ? '방금' : ago.format(minutes, 'minute')}). 다른 기기에서 로그인하면 같은 목록이 보입니다.`
+        : '여행 목록을 아직 맞추지 않았습니다.');
+}
+
+// 구글 로그인 단추: 창을 열 때 한 번만 불러온다.
+let gsiLoaded = null;
+function loadGsi() {
+  gsiLoaded ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve(window.google?.accounts?.id);
+    script.onerror = () => { gsiLoaded = null; reject(new Error('구글 로그인 단추를 불러오지 못했습니다')); };
+    document.head.append(script);
+  });
+  return gsiLoaded;
+}
+function showAccountError(message) {
+  $('account-error').textContent = message;
+  $('account-error').hidden = !message;
+}
+async function renderGsiButton() {
+  if (account() || inAppBrowser()) return;
+  try {
+    const gsi = await loadGsi();
+    gsi.initialize({ client_id: clientId, callback: onCredential, ux_mode: 'popup', auto_select: false, itp_support: true });
+    gsi.renderButton($('gsi-button'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko', width: 280 });
+  } catch {
+    showAccountError('구글 로그인 단추를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+  }
+}
+async function onCredential({ credential }) {
+  showAccountError('');
+  try {
+    const me = await signIn(credential);
+    renderAccount();
+    renderAccountChip();
+    saveProfile(me).catch(() => {});
+    await syncAccount();
+    toast(`${me.name || me.email}님, 로그인했습니다. 여행 목록을 계정과 맞췄습니다.`);
+  } catch {
+    showAccountError('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.');
+  }
+}
+
+function openAccount() {
+  showAccountError('');
+  renderAccount();
+  $('account-dialog').showModal();
+  renderGsiButton();
+  if (account()) syncAccount();
+}
+$('account-close').onclick = () => $('account-dialog').close();
+$('account-sync-now').onclick = () => { syncAccount(); renderAccount(); };
+$('sign-out').onclick = () => {
+  signOut();
+  window.google?.accounts?.id?.disableAutoSelect();
+  renderAccount();
+  renderAccountChip();
+  renderGsiButton();
+  toast('로그아웃했습니다. 이 기기의 여행 목록은 그대로 남습니다.');
+};
+$('delete-account').onclick = async () => {
+  if (!confirm('계정을 지울까요? 계정에 둔 여행 목록과 프로필이 지워집니다.')) return;
+  try {
+    await deleteAccount();
+    setPendingDrops([]);
+    renderAccount();
+    renderAccountChip();
+    renderGsiButton();
+    toast('계정을 지웠습니다. 이 기기의 여행 목록은 그대로 남습니다.');
+  } catch (error) {
+    $('account-sync').textContent = error instanceof AuthError && /TOO_OLD|INVALID_ID_TOKEN/.test(error.code)
+      ? '보안을 위해 로그아웃한 뒤 다시 로그인하고 바로 지워 주세요.'
+      : '계정을 지우지 못했습니다. 인터넷 연결을 확인해 주세요.';
+  }
+};
+$('open-outside').onclick = () => {
+  const url = location.href;
+  if (inAppBrowser() === 'kakao') location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
+  else if (/Android/i.test(navigator.userAgent)) {
+    location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+  } else $('copy-link').click();
+};
+$('copy-link').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('copy-link').textContent = '복사했습니다';
+  } catch {
+    $('copy-link').textContent = '복사하지 못했습니다';
+  }
+};
+
+renderAccountChip();
+if (account()) syncAccount();
+let lastSync = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !account() || Date.now() - lastSync < 60000) return;
+  lastSync = Date.now();
+  syncAccount();
+});
 
 if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 if ('serviceWorker' in navigator) keepFresh().catch(() => {});
