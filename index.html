@@ -6,7 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.frankfurter.dev https://open.er-api.com https://photon.komoot.io https://nominatim.openstreetmap.org https://*.firebasedatabase.app https://*.firebaseio.com; frame-src https://www.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0b4a94">
+  <meta name="theme-color" content="#eef3fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1521" media="(prefers-color-scheme: dark)">
   <title>바로트립 - 여행 일정</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -15,11 +16,26 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <!-- 넓은 화면에서는 왼쪽 메뉴, 휴대폰에서는 아래 탭 -->
+  <nav class="rail" aria-label="화면 이동">
+    <a href="#trips" class="brand" aria-label="바로트립 여행 목록">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12"/><path d="M9 21.5l22-9-6.5 17-4.5-6.5z M20.5 23l10.5-10.5"/></svg>
+      <span>바로트립</span>
+    </a>
+    <a href="#trips" class="go ico-list">여행 목록</a>
+    <button type="button" class="go ico-cal" data-go="top" aria-current="page">일정</button>
+    <button type="button" class="go ico-pin" data-go="route">지도</button>
+    <button type="button" class="go ico-check" data-go="todos">할 일</button>
+    <button type="button" class="go ico-yen" data-go="money">환율</button>
+    <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
+  </nav>
+
   <header class="sign">
     <div class="sign-face">
       <div class="sign-main">
+        <p class="badge room-only">공유 중</p>
         <h1 id="trip-title"></h1>
-        <p id="trip-dates"></p>
+        <p id="trip-dates" class="ico-cal"></p>
         <p id="sync-status" class="sync-status" role="status"></p>
       </div>
       <div class="sign-side">
@@ -27,9 +43,9 @@
         <a href="#todos" id="todo-jump"></a>
       </div>
       <div class="sign-actions">
-        <a href="#trips" id="to-list">여행 목록</a>
-        <button type="button" id="share">일정 공유</button>
-        <button type="button" id="edit-trip">여행 정보 수정</button>
+        <a href="#trips" id="to-list" class="round ico-list" title="여행 목록"><span class="sr">여행 목록</span></a>
+        <button type="button" id="edit-trip" class="round ico-pen" title="여행 정보 수정"><span class="sr">여행 정보 수정</span></button>
+        <button type="button" id="share" class="round ico-share" title="일정 공유"><span class="sr">일정 공유</span></button>
       </div>
     </div>
   </header>
@@ -38,6 +54,7 @@
 
   <section id="trip-list" class="trip-list" aria-labelledby="list-title" hidden>
     <div class="list-head">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12"/><path d="M9 21.5l22-9-6.5 17-4.5-6.5z M20.5 23l10.5-10.5"/></svg>
       <h1 id="list-title" tabindex="-1">내 여행</h1>
       <button type="button" id="new-trip" class="primary">새 여행 만들기</button>
     </div>
@@ -64,6 +81,7 @@
   </div>
 
   <main>
+    <div class="card schedule">
     <section class="day" aria-labelledby="day-title">
       <p id="day-date" class="day-date"></p>
       <h2 id="day-title"></h2>
@@ -75,7 +93,22 @@
       </div>
     </section>
 
-    <section id="route" class="route" aria-label="이 날의 지도">
+
+    <section class="plan" aria-label="일정">
+      <ol id="timeline" class="timeline"></ol>
+      <div id="empty" class="empty">
+        <h3>이날은 아직 일정이 없습니다</h3>
+        <p>시간과 장소를 넣으면 지도에 순서대로 표시됩니다.</p>
+        <div class="empty-actions">
+          <button type="button" id="empty-add" class="primary">첫 일정 추가</button>
+          <button type="button" id="empty-invite" class="text-button room-only" hidden>초대 링크 복사</button>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <section id="route" class="card route" aria-labelledby="route-title">
+      <h2 id="route-title" class="card-title ico-pin">여행 지도</h2>
       <div class="modes" role="group" aria-label="지도 종류">
         <button type="button" data-mode="events">시간별 일정</button>
         <button type="button" data-mode="drive">자동차 경로</button>
@@ -98,22 +131,10 @@
       </div>
     </section>
 
-    <section class="plan" aria-label="일정">
-      <ol id="timeline" class="timeline"></ol>
-      <div id="empty" class="empty">
-        <h3>이날은 아직 일정이 없습니다</h3>
-        <p>시간과 장소를 넣으면 지도에 순서대로 표시됩니다.</p>
-        <div class="empty-actions">
-          <button type="button" id="empty-add" class="primary">첫 일정 추가</button>
-          <button type="button" id="empty-invite" class="text-button room-only" hidden>초대 링크 복사</button>
-        </div>
-      </div>
-    </section>
-
     <div class="extras">
       <aside id="todos" class="panel todos" aria-labelledby="todo-title" tabindex="-1">
         <details id="todo-box" open>
-          <summary><h2 id="todo-title">출발 전 할 일</h2><span class="fold"></span></summary>
+          <summary><h2 id="todo-title" class="card-title ico-check">출발 전 할 일</h2><span id="todo-count" class="count-chip"></span><span class="fold"></span></summary>
           <ul id="todo-list"></ul>
           <form id="todo-form" class="todo-form">
             <label for="todo-text" class="sr">새 할 일</label>
@@ -124,25 +145,37 @@
       </aside>
       <section id="ideas" class="panel ideas" aria-labelledby="ideas-title" hidden>
         <details id="idea-box" open>
-          <summary><h2 id="ideas-title">할 만한 것</h2><span class="fold"></span></summary>
+          <summary><h2 id="ideas-title" class="card-title ico-idea">할 만한 것</h2><span class="fold"></span></summary>
           <div id="idea-list"></div>
         </details>
       </section>
-      <button type="button" id="tax" class="panel tax-open" aria-haspopup="dialog">일본 면세 받는 법<span aria-hidden="true">→</span></button>
+      <section class="panel money-card" aria-labelledby="money-card-title">
+        <h2 id="money-card-title" class="card-title ico-yen">환율 계산기</h2>
+        <button type="button" id="money-open" class="money-preview" aria-haspopup="dialog">
+          <span class="coin">¥</span>
+          <span class="money-line"><b id="money-card-yen">10,000엔</b><span id="money-card-won">계산기 열기</span></span>
+          <span class="coin won">₩</span>
+        </button>
+        <p id="money-card-note" class="hint"></p>
+      </section>
+      <section class="panel manage" aria-labelledby="manage-title">
+        <h2 id="manage-title" class="card-title ico-bookmark">여행 관리</h2>
+        <div class="tiles">
+          <button type="button" id="export" class="tile ico-down">파일로 저장</button>
+          <button type="button" id="import" class="tile ico-up">파일 불러오기</button>
+          <button type="button" id="history" class="tile ico-clock room-only">변경 기록</button>
+          <button type="button" id="reset" class="tile ico-undo solo-only">처음 일정으로</button>
+          <button type="button" id="tax" class="tile ico-receipt" aria-haspopup="dialog">일본 면세 안내</button>
+          <button type="button" id="leave" class="tile ico-exit room-only">공유에서 나가기</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </section>
     </div>
   </main>
 
   <footer>
     <p class="solo-only">고친 내용은 이 기기의 브라우저에만 저장됩니다. 일행에게 보내려면 다시 공유해 주세요.</p>
     <p class="room-only">고친 내용은 초대 링크를 가진 모두에게 바로 보입니다. 링크를 아는 사람은 누구나 고칠 수 있으니 일행에게만 보내세요.</p>
-    <div class="foot-actions">
-      <button type="button" id="history" class="quiet room-only">변경 기록</button>
-      <button type="button" id="export" class="quiet">파일로 저장</button>
-      <button type="button" id="import" class="quiet">파일 불러오기</button>
-      <button type="button" id="reset" class="quiet solo-only">처음 일정으로 되돌리기</button>
-      <button type="button" id="leave" class="quiet room-only">공유 일정에서 나가기</button>
-      <input type="file" id="import-file" accept="application/json,.json" hidden>
-    </div>
     <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, 장소 검색: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
   </footer>
 

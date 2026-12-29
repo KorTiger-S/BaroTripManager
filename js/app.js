@@ -3,7 +3,7 @@ import {
   isIdea, nextItem, normalizeItem, normalizeTrip, nowIn, placeUrl, planned, resizeDays, routeStops, sameTrip, sortItems, weekday,
 } from './trip.js';
 import { SEED, upgradeSaved } from './seed.js';
-import { h, svg } from './dom.js';
+import { h } from './dom.js';
 import { align, drawEvents } from './eventmap.js';
 import { eventStops } from './geo.js';
 import { pannable, zoomView } from './pan.js';
@@ -142,9 +142,6 @@ function renderHeader() {
   $('todo-jump').textContent = left ? `할 일 ${left}개 남음` : trip.todos.length ? '할 일 모두 완료' : '할 일 추가';
 }
 
-const SHIELD = 'M9 3C18 1 30 1 39 3C44 4 46 9 44 14C41 25 36 32 29 39C26 42 22 42 19 39C12 32 7 25 4 14C2 9 4 4 9 3Z';
-const shield = () => svg('svg', { viewBox: '0 0 48 44', 'aria-hidden': 'true' }, svg('path', { d: SHIELD }));
-
 function renderDays() {
   const today = nowIn(ZONE).date;
   const { scrollLeft } = $('days');
@@ -158,8 +155,8 @@ function renderDays() {
       'aria-label': `${i + 1}일차, ${full(date)}${date === today ? ', 오늘' : ''}`,
       onclick: () => { selected = i; resumeDay = null; render(); },
     },
-    h('span', { className: 'shield' }, shield(), h('b', {}, String(i + 1))),
-    h('span', { className: 'tab-date' }, `${short(date)} ${weekday(date)}`));
+    h('b', { className: 'tab-day' }, short(date)),
+    h('span', { className: 'tab-date' }, `${i + 1}일차 ${weekday(date)}`));
     tab.classList.toggle('today', date === today);
     return tab;
   }));
@@ -367,6 +364,8 @@ function itemRow(item, isNext, number) {
 const find = (t, id) => t.days.flatMap((d) => d.items).find((i) => i.id === id);
 
 function renderTodos() {
+  const done = trip.todos.filter((t) => t.done).length;
+  $('todo-count').textContent = trip.todos.length ? `${done} / ${trip.todos.length}` : '';
   $('todo-list').replaceChildren(...trip.todos.map((todo) => h('li', {},
     h('label', {},
       h('input', {
@@ -415,6 +414,17 @@ for (const box of document.querySelectorAll('details[id]')) {
     } catch { /* 기억하지 못할 뿐 접히기는 한다 */ }
   };
 }
+// 메뉴: 화면 안의 상자로 옮겨 간다. 주소(#)를 바꾸면 공유 링크가 사라지므로 단추로 둔다.
+for (const go of document.querySelectorAll('[data-go]')) {
+  go.onclick = () => {
+    const to = go.dataset.go;
+    if (to === 'money') return $('money').click();
+    if (to === 'top') return scrollTo({ top: 0 });
+    if (to === 'todos') $('todo-box').open = true;
+    $(to).scrollIntoView({ block: 'start' });
+  };
+}
+
 $('todo-jump').onclick = () => {
   $('todo-box').open = true;
   if (!trip.todos.length) setTimeout(() => $('todo-text').focus({ preventScroll: true }), 300);
@@ -451,6 +461,18 @@ function showRate() {
   $('money-reset').hidden = !(mine && got);
   showWon();
 }
+
+// 카드에는 1만 엔이 몇 원인지 보인다. 누르면 계산기가 열린다.
+function showMoneyCard() {
+  const got = money.fetched ?? cachedRate();
+  const per100 = myRate() ?? (got ? got.rate * 100 : null);
+  $('money-card-won').textContent = per100 ? `약 ${formatNumber(toWon(10000, per100 / 100))}원` : '계산기 열기';
+  $('money-card-note').textContent = per100 ? `100엔 = ${formatNumber(per100, 2)}원${myRate() ? ', 직접 적은 환율' : ''}` : '';
+}
+showMoneyCard();
+loadRate().then((got) => { if (got) { money.fetched = got; showMoneyCard(); } });
+$('money-dialog').addEventListener('close', showMoneyCard);
+$('money-open').onclick = () => $('money').click();
 
 $('money').onclick = () => {
   money.fetched ??= cachedRate();
