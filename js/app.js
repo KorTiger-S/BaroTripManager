@@ -1166,7 +1166,22 @@ for (const select of document.querySelectorAll('select[name=country]')) {
   select.replaceChildren(...COUNTRIES.map((c) => new Option(`${c.name} (${c.currency === 'KRW' ? '환율 없음' : c.unit})`, c.code)));
 }
 
+// 여행 정보 수정 창의 표지 사진: 지금 보는 여행의 표지를 바로 바꾼다.
+const currentCoverTrip = () => ({ id: room?.id ?? 'local', local: !room });
+function renderCoverEdit() {
+  const photo = coverPhoto(currentCoverTrip().id);
+  const country = countryOf(trip);
+  $('cover-preview').src = photo ?? `icons/covers/${coverOf(country.code, `${trip.title} ${trip.spot?.name ?? ''}`)}.svg`;
+  $('cover-change').textContent = photo ? '사진 바꾸기' : '사진 넣기';
+  $('cover-reset').hidden = !photo;
+}
+$('cover-change').onclick = () => pickCover(currentCoverTrip());
+$('cover-reset').onclick = () => clearCover(currentCoverTrip(), coverPhoto(currentCoverTrip().id));
+
 $('edit-trip').onclick = () => {
+  renderCoverEdit();
+  $('cover-note').textContent = room ? '고르면 바로 바뀌고 일행에게도 보입니다.' : '고르면 바로 바뀝니다.';
+  $('cover-undo').hidden = true;
   openDialog('trip-dialog', { title: trip.title, start: trip.start, count: trip.days.length, country: countryOf(trip).code }, {
     onSave({ title, start, count, country }) {
       const days = resizeDays(trip.days, Number(count));
@@ -1432,17 +1447,27 @@ function pickCover(t) {
   $('cover-file').click();
 }
 
+// 표지 알림: 여행 정보 수정 창이 열려 있으면 알림이 창에 가리므로 창 안에 보인다.
+function coverNotice(message, undo = null) {
+  if (!$('trip-dialog').open) return toast(message, undo);
+  $('cover-note').textContent = message;
+  $('cover-undo').hidden = !undo;
+  $('cover-undo').onclick = () => { $('cover-undo').hidden = true; undo(); };
+}
+
 // 표지를 바꾼다(url이 null이면 기본 그림). 공유 일정은 먼저 서버에 올린다. 성공하면 true
 async function changeCover(t, url) {
   if (!t.local) {
     if (!await putCover(t.id, url)) {
-      toast('표지 사진을 일행에게 보내지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.');
+      coverNotice('표지 사진을 일행에게 보내지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.');
       return false;
     }
     markCoverSynced(t.id);
   }
-  if (!setCoverPhoto(t.id, url)) toast('이 기기에 사진을 저장할 공간이 모자랍니다. 일행에게는 보입니다.');
-  renderList();
+  if (!setCoverPhoto(t.id, url)) coverNotice('이 기기에 사진을 저장할 공간이 모자랍니다. 일행에게는 보입니다.');
+  if (listing()) renderList();
+  else render();
+  if ($('trip-dialog').open) renderCoverEdit();
   return true;
 }
 
@@ -1451,14 +1476,14 @@ $('cover-file').onchange = async () => {
   const file = $('cover-file').files[0];
   if (!t || !file) return;
   const url = await shrinkPhoto(file);
-  if (!url) return toast('이 파일은 사진으로 읽지 못했습니다. JPG나 PNG 사진을 골라 주세요.');
+  if (!url) return coverNotice('이 파일은 사진으로 읽지 못했습니다. JPG나 PNG 사진을 골라 주세요.');
   const before = coverPhoto(t.id);
-  toast('표지 사진을 넣는 중입니다.');
+  coverNotice('표지 사진을 넣는 중입니다.');
   if (!await changeCover(t, url)) return;
-  toast(t.local ? '표지 사진을 넣었습니다.' : '표지 사진을 넣었습니다. 일행에게도 보입니다.', () => changeCover(t, before));
+  coverNotice(t.local ? '표지 사진을 넣었습니다.' : '표지 사진을 넣었습니다. 일행에게도 보입니다.', () => changeCover(t, before));
 };
 async function clearCover(t, photo) {
-  if (await changeCover(t, null)) toast('기본 그림으로 바꿨습니다.', () => changeCover(t, photo));
+  if (await changeCover(t, null)) coverNotice('기본 그림으로 바꿨습니다.', () => changeCover(t, photo));
 }
 
 // 공유 일정의 표지를 서버에서 받아 온다. 한 일정은 10분에 한 번만 묻는다.

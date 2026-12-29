@@ -780,6 +780,14 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .tile-note { display: block; color: var(--link); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .tile-note:empty { display: none; }
 
+.cover-edit { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 14px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cover-edit-label { grid-column: 1 / -1; font-weight: 600; }
+.cover-preview { width: 120px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--tint); }
+.cover-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cover-edit .hint { grid-column: 1 / -1; }
+
+.text-btn { min-height: 32px; padding: 0 4px; background: none; border: 0; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
 /* 준비물 체크리스트 */
 .packing-dialog { width: min(560px, calc(100vw - 24px)); }
 .packing-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

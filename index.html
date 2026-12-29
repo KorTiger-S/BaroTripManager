@@ -293,6 +293,15 @@
         <label>여행 일수<input type="number" name="count" min="1" max="60" required></label>
       </div>
       <p class="hint">일수를 줄이면 마지막 날부터 지워집니다.</p>
+      <div class="cover-edit">
+        <span class="cover-edit-label">표지 사진</span>
+        <img id="cover-preview" class="cover-preview" alt="지금 표지">
+        <div class="cover-edit-actions">
+          <button type="button" id="cover-change" class="quiet">사진 넣기</button>
+          <button type="button" id="cover-reset" class="quiet">기본 그림으로</button>
+        </div>
+        <p class="hint cover-status"><span id="cover-note" role="status">고르면 바로 바뀝니다.</span> <button type="button" id="cover-undo" class="text-btn" hidden>되돌리기</button></p>
+      </div>
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" class="primary">저장</button>
