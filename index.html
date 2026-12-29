@@ -26,7 +26,15 @@
     <button type="button" class="go ico-cal" data-go="top" aria-current="page">일정</button>
     <button type="button" class="go ico-pin" data-go="route">지도</button>
     <button type="button" class="go ico-check" data-go="todos">할 일</button>
-    <button type="button" class="go ico-swap money-only" data-go="money">환율</button>
+    <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
+    <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
+    <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
+    <div id="more-sheet" class="more-sheet" hidden>
+      <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
+      <button type="button" class="ico-bookmark" data-go="manage">여행 관리</button>
+      <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
+      <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
+    </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
 
@@ -184,7 +192,7 @@
         </button>
         <p id="money-card-note" class="hint"></p>
       </section>
-      <section class="panel manage" aria-labelledby="manage-title">
+      <section id="manage" class="panel manage" aria-labelledby="manage-title">
         <h2 id="manage-title" class="card-title ico-bookmark">여행 관리</h2>
         <div class="tiles">
           <button type="button" id="packing-open" class="tile ico-bag" aria-haspopup="dialog">준비물 체크리스트<span id="packing-count" class="tile-note"></span></button>

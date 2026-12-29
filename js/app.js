@@ -690,13 +690,34 @@ for (const go of document.querySelectorAll('[data-go]')) {
       else scrollTo(0, 0);
       return;
     }
+    closeMore();
     if (to === 'money') return $('money').click();
+    if (to === 'packing') return $('packing-open').click();
     if (to === 'top') return scrollTo({ top: 0 });
     if (to === 'todos') $('todo-box').open = true;
     if (to === 'route' && $('route').classList.contains('folded')) foldMap(false);
     $(to).scrollIntoView({ block: 'start' });
   };
 }
+
+// 아래 탭의 더보기: 환율, 여행 관리, 준비물, 보관소로 가는 작은 메뉴
+function closeMore() {
+  $('more-sheet').hidden = true;
+  $('more-go').setAttribute('aria-expanded', 'false');
+}
+$('more-go').onclick = (event) => {
+  event.stopPropagation();
+  const open = $('more-sheet').hidden;
+  $('more-sheet').hidden = !open;
+  $('more-go').setAttribute('aria-expanded', String(open));
+  if (open) $('more-sheet').querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+};
+document.addEventListener('click', (event) => {
+  if (!$('more-sheet').hidden && !$('more-sheet').contains(event.target)) closeMore();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('more-sheet').hidden) { closeMore(); $('more-go').focus(); }
+});
 
 $('todo-jump').onclick = () => {
   $('todo-box').open = true;
