@@ -198,6 +198,10 @@ body:not(.listing):not(.waiting) { padding-bottom: calc(68px + env(safe-area-ins
   .sign-side { justify-self: start; display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
   .sign-side .dday { font-size: 1.75rem; }
 }
+/* 왼쪽 메뉴가 없는 화면에서는 곰이 머리말 오른쪽 아래 바다 위에 선다. */
+.hero-bear { position: absolute; right: 14px; bottom: 8px; width: 68px; height: auto; filter: drop-shadow(0 4px 8px rgb(0 20 60 / .3)); pointer-events: none; }
+@media (min-width: 600px) { .hero-bear { display: none; } }
+.waiting .hero-bear { display: none; }
 .sign-actions { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
 .round {
   display: grid;
