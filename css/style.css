@@ -489,6 +489,8 @@ body:not(.in-room) .room-only, .in-room .solo-only { display: none; }
   line-height: 1;
 }
 .yen.long { font-size: 1rem; letter-spacing: -.02em; }
+/* 아래 메뉴가 있는 화면(휴대폰, 태블릿)에서는 환율 계산기를 더보기에서 연다 */
+@media (max-width: 1099px) { .topbar .yen { display: none; } }
 
 /* 본문: 카드 */
 main {
