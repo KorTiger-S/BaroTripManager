@@ -51,7 +51,7 @@
 }
 
 /* 색상 테마: 기기마다 고른다(js/theme-boot.js가 화면을 그리기 전에 data-theme을 붙인다). 기본은 하늘.
-   눈이 편하도록 채도를 낮춘 색만 쓴다. 흰색은 회색 강조에 흰 바탕. */
+   눈이 편하도록 채도를 낮춘 색만 쓴다. */
 :root[data-theme="forest"] {
   --paper: #f1f5f2; --tint: #e6f1ea; --line: #dfe8e2; --sign: #3d7a5f; --link: #336b52;
   --sky: radial-gradient(120px 80px at 88% 30%, rgb(255 250 220 / .55), transparent 70%), linear-gradient(180deg, #7fae97 0%, #b9d8c8 50%, #dcece3 58%, #6a9b84 58.5%, #58876f 80%, #48735d 100%);
@@ -80,13 +80,6 @@
   --hero: linear-gradient(180deg, #ecd1d9 0%, #f5e5ea 60%, #faf2f4 100%); --hero-ink: #2f1a20; --hero-soft: #664d55; --hero-glow: #faf2f4;
   --skyline: hue-rotate(125deg) saturate(.55);
 }
-:root[data-theme="white"] {
-  --paper: #f7f8f9; --tint: #eff1f4; --line: #e5e8ec; --sign: #4a5566; --link: #3d4757;
-  --sky: radial-gradient(120px 80px at 88% 30%, rgb(255 250 220 / .55), transparent 70%), linear-gradient(180deg, #8d99a9 0%, #c7cfd9 50%, #e4e8ed 58%, #7d8a9b 58.5%, #6a7789 80%, #586477 100%);
-  --hills: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 120%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M0 120V92c40-6 70-30 110-30s60 22 95 22 55-40 100-40 70 30 95 38v38z%22 fill=%22%235b6779%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 120v-14c60-4 120-16 200-16s150 12 200 16v14z%22 fill=%22%234a5566%22 opacity=%22.6%22/%3E%3C/svg%3E");
-  --hero: linear-gradient(180deg, #e6e9ee 0%, #f1f3f6 60%, #f9fafb 100%); --hero-ink: #1b2433; --hero-soft: #4f5968; --hero-glow: #f9fafb;
-  --skyline: grayscale(1) opacity(.7);
-}
 @media (prefers-color-scheme: dark) {
   :root[data-theme="forest"] {
     --paper: #121815; --card: #18221e; --tint: #21302a; --line: #27352f; --sign: #4f8f73; --link: #9fd3b9;
@@ -107,11 +100,6 @@
     --paper: #18121a; --card: #241a1e; --tint: #36252b; --line: #3a2a30; --sign: #b3657c; --link: #efb3c4;
     --sky: linear-gradient(180deg, #3e2731 0%, #563744 56%, #38222c 56.5%, #25161d 100%);
     --hills: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 120%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M0 120V92c40-6 70-30 110-30s60 22 95 22 55-40 100-40 70 30 95 38v38z%22 fill=%22%233b232e%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 120v-14c60-4 120-16 200-16s150 12 200 16v14z%22 fill=%22%2329171f%22 opacity=%22.6%22/%3E%3C/svg%3E");
-  }
-  :root[data-theme="white"] {
-    --paper: #131517; --card: #1b1e23; --tint: #262a31; --line: #2c3037; --sign: #5d6b80; --link: #c9d2de;
-    --sky: linear-gradient(180deg, #2b3038 0%, #3c434d 56%, #252a31 56.5%, #171a1f 100%);
-    --hills: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 120%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M0 120V92c40-6 70-30 110-30s60 22 95 22 55-40 100-40 70 30 95 38v38z%22 fill=%22%232a2f37%22 opacity=%22.55%22/%3E%3Cpath d=%22M0 120v-14c60-4 120-16 200-16s150 12 200 16v14z%22 fill=%22%231b1f25%22 opacity=%22.6%22/%3E%3C/svg%3E");
   }
 }
 

@@ -1353,7 +1353,6 @@ async function receiveShared() {
 // 이 기기에만 저장한다. 색은 css/style.css의 :root[data-theme]에, 처음 칠하는 일은 js/theme-boot.js가 한다.
 const THEMES = [
   { id: 'sky', name: '하늘', note: '기본, 맑은 하늘', sky: ['#4b9bf0', '#c6e6ff', '#1d6ccf'], sign: '#1f6feb', paper: ['#eef3fb', '#0e1521'] },
-  { id: 'white', name: '흰색', note: '흰 바탕, 회색', sky: ['#8d99a9', '#e4e8ed', '#6a7789'], sign: '#4a5566', paper: ['#f7f8f9', '#131517'] },
   { id: 'forest', name: '숲', note: '세이지 초록', sky: ['#7fae97', '#dcece3', '#58876f'], sign: '#3d7a5f', paper: ['#f1f5f2', '#121815'] },
   { id: 'sunset', name: '살구', note: '모래빛 살구', sky: ['#d39a79', '#f5e3d4', '#ad7255'], sign: '#a65f3d', paper: ['#f7f3ee', '#18130f'] },
   { id: 'lavender', name: '라벤더', note: '부드러운 회보라', sky: ['#968dc8', '#e6e3f4', '#6f66a8'], sign: '#6a5fa6', paper: ['#f4f3f8', '#141320'] },
