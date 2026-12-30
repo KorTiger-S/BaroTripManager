@@ -11,6 +11,64 @@ export function parseCoords(text) {
   return Math.abs(at[0]) <= 85 && Math.abs(at[1]) <= 180 ? at : null;
 }
 
+// 구글 플러스 코드(예: 8Q98GXH8+Q24)를 좌표로 바꾼다. 앞 네 글자를 뺀 짧은 코드(GXH8+Q24)는
+// near(여행지)가 있어야 어디인지 알 수 있다. 코드가 아니면 null.
+const PLUS = '23456789CFGHJMPQRVWX';
+export function parsePlusCode(text, near) {
+  const m = new RegExp(`(?:^|[^0-9A-Z])([${PLUS}]{2,8})\\+([${PLUS}]{0,7})(?![0-9A-Z])`, 'i').exec(String(text));
+  if (!m) return null;
+  const head = m[1].toUpperCase();
+  const tail = m[2].toUpperCase();
+  if (head.length !== 8 && head.length !== 6 && head.length !== 4) return null;
+  let full = head;
+  if (head.length < 8) {
+    if (!near) return null;
+    // 여행지의 코드 앞부분을 빌린다.
+    const keep = 8 - head.length;
+    let lat = Math.min(89.99, Math.max(-90, near.lat)) + 90;
+    let lon = ((near.lon + 180) % 360 + 360) % 360;
+    let prefix = '';
+    for (let res = 20; prefix.length < keep; res /= 20) {
+      const a = Math.floor(lat / res);
+      const b = Math.floor(lon / res);
+      prefix += PLUS[a] + PLUS[b];
+      lat -= a * res;
+      lon -= b * res;
+    }
+    full = prefix + head;
+  }
+  let lat = -90;
+  let lon = -180;
+  let res = 20;
+  for (let i = 0; i < 8; i += 2) {
+    lat += PLUS.indexOf(full[i]) * res;
+    lon += PLUS.indexOf(full[i + 1]) * res;
+    if (i < 6) res /= 20;
+  }
+  let latRes = res;
+  let lonRes = res;
+  if (tail) {
+    latRes /= 20;
+    lonRes /= 20;
+    lat += PLUS.indexOf(tail[0]) * latRes;
+    lon += PLUS.indexOf(tail[1] ?? '2') * lonRes;
+    for (const c of tail.slice(2)) {
+      latRes /= 5;
+      lonRes /= 4;
+      lat += Math.floor(PLUS.indexOf(c) / 4) * latRes;
+      lon += (PLUS.indexOf(c) % 4) * lonRes;
+    }
+  }
+  let at = [lat + latRes / 2, lon + lonRes / 2];
+  if (head.length < 8) {
+    // 여행지와 가장 가까운 칸을 고른다.
+    const span = 20 / 20 ** ((8 - head.length) / 2 - 1);
+    const fix = (v, ref, max) => (v - ref > span / 2 && v - span >= -max ? v - span : ref - v > span / 2 && v + span <= max ? v + span : v);
+    at = [fix(at[0], near.lat, 90), fix(at[1], near.lon, 180)];
+  }
+  return parseCoords(`${at[0]},${at[1]}`);
+}
+
 // 저장할 때 쓰는 좌표 모양
 export const coordsText = ([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`;
 
@@ -28,9 +86,15 @@ export function parseMapLink(text) {
   const named = /\/(?:place|search)\/([^/@]+)/.exec(url.pathname)?.[1];
   const query = url.searchParams.get('q') ?? url.searchParams.get('query') ?? '';
   const spot = /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(url.href) ?? /@(-?[\d.]+),(-?[\d.]+)/.exec(url.pathname);
-  const at = (spot && parseCoords(`${spot[1]},${spot[2]}`)) ?? parseCoords(query) ?? parseCoords(url.searchParams.get('ll') ?? '');
-  const name = [named ? readable(named) : '', query, m[1]].map((s) => s.trim()).find((s) => s && !parseCoords(s)) ?? '';
-  return { name, at };
+  // 위치 숫자가 없는 주소도 끝에 플러스 코드(!20s…)가 붙어 있으면 그것으로 위치를 안다.
+  const plus = /!20s([^!?&]+)/.exec(url.href)?.[1];
+  const at = (spot && parseCoords(`${spot[1]},${spot[2]}`)) ?? parseCoords(query) ?? parseCoords(url.searchParams.get('ll') ?? '')
+    ?? (plus ? parsePlusCode(readable(plus)) : null);
+  // 휴대폰에서 공유한 글은 '이름(줄바꿈)주소(줄바꿈)링크' 모양일 때가 있다. 첫 줄이 이름, 나머지는 주소다.
+  const [first = '', ...more] = m[1].split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const name = [named ? readable(named) : '', query, first].map((s) => s.trim()).find((s) => s && !parseCoords(s)) ?? '';
+  const address = more.join(' ');
+  return { name, at, ...(address && { address }) };
 }
 
 export function project([lat, lon], zoom) {

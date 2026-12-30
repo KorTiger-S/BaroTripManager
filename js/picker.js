@@ -1,7 +1,7 @@
 // 일정 창의 장소 칸. 검색 결과에서 고르거나, 구글 지도 주소를 붙여 넣거나, 지도를 끌어 위치를 정한다.
 // 핀은 늘 지도 가운데에 있고, 보이는 핀의 위치가 저장된다.
 import { h } from './dom.js';
-import { coordsText, parseCoords, parseMapLink, project, unproject } from './geo.js';
+import { coordsText, parseCoords, parseMapLink, parsePlusCode, project, unproject } from './geo.js';
 import { searchPlaces } from './places.js';
 import { mapBaseUrl, placeUrl } from './trip.js';
 
@@ -99,11 +99,11 @@ function readLink(text) {
     choose(link.at, link.name);
     return true;
   }
-  input.value = link.name;
+  // 휴대폰 공유 주소에는 위치가 없어서 이름(없으면 주소)으로 바로 찾아 본다.
+  input.value = link.name || link.address || '';
   typed();
-  say(link.name
-    ? '짧은 주소에는 위치가 들어 있지 않습니다. 찾기를 눌러 위치를 골라 주세요.'
-    : '짧은 주소에는 위치가 들어 있지 않습니다. 장소 이름을 적거나 지도에서 직접 골라 주세요.');
+  if (input.value) find({ also: link.name && link.address, short: true });
+  else say('휴대폰 공유 주소에는 위치가 들어 있지 않습니다. 장소 옆 ?를 눌러 좌표 붙여 넣는 법을 확인해 주세요.');
   return true;
 }
 
@@ -122,7 +122,7 @@ function showResults(found) {
       h('b', {}, name), detail ? h('span', {}, detail) : null))));
 }
 
-async function find() {
+async function find({ also = '', short = false } = {}) {
   const text = input.value.trim();
   if (!text) {
     say('장소 이름을 적어 주세요.');
@@ -130,8 +130,9 @@ async function find() {
     return;
   }
   if (readLink(text)) return;
-  if (parseCoords(text)) {
-    choose(parseCoords(text));
+  const at = parseCoords(text) ?? parsePlusCode(text, context.near);
+  if (at) {
+    choose(at);
     return;
   }
   const id = ++search;
@@ -144,11 +145,17 @@ async function find() {
   say('찾는 중입니다.');
   let found = null;
   try { found = await searchPlaces(text, context.near); } catch { /* 아래에서 알린다 */ }
+  if (also && found && !found.length) {
+    try { found = await searchPlaces(also, context.near); } catch { /* 이름으로 찾은 결과를 쓴다 */ }
+  }
   if (id !== search) return;
   const all = [...mine, ...(found ?? [])];
   showResults(all);
-  if (all.length) say('맞는 곳을 골라 주세요. 없으면 지도에서 직접 고를 수 있습니다.');
-  else if (found) say('찾지 못했습니다. 일본어나 영어 이름으로 다시 찾거나, 구글 지도 주소를 붙여 넣거나, 지도에서 직접 골라 주세요.');
+  if (all.length) say(short
+    ? '공유 주소에는 위치가 없어 이름으로 찾았습니다. 맞는 곳을 골라 주세요.'
+    : '맞는 곳을 골라 주세요. 없으면 지도에서 직접 고를 수 있습니다.');
+  else if (short) say('휴대폰 공유 주소에는 위치가 들어 있지 않아 이름으로 찾았지만 찾지 못했습니다. 장소 옆 ?를 눌러 좌표 붙여 넣는 법을 확인해 주세요.');
+  else if (found) say('찾지 못했습니다. 일본어나 영어 이름으로 다시 찾거나, 장소 옆 ?를 눌러 좌표 붙여 넣는 법을 확인하거나, 지도에서 직접 골라 주세요.');
   else say('지금은 검색할 수 없습니다. 지도에서 직접 골라 주세요.');
 }
 
@@ -171,11 +178,11 @@ export function closePicker() {
   hideMap();
 }
 
-$('place-find').onclick = find;
+$('place-find').onclick = () => find();
 // 좌표나 구글 지도 주소를 붙여 넣으면 찾기를 누르지 않아도 바로 쓴다.
 input.oninput = () => {
   if (readLink(input.value)) return;
-  const at = parseCoords(input.value);
+  const at = parseCoords(input.value) ?? parsePlusCode(input.value, context.near);
   if (at) choose(at);
   else typed();
 };
