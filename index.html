@@ -26,6 +26,7 @@
   <link rel="icon" href="icons/icon-64.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <script src="js/theme-boot.js"></script>
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -43,6 +44,7 @@
     <button type="button" class="go ico-wallet wide-only" data-go="expenses">경비</button>
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
+    <button type="button" class="go ico-palette wide-only" data-go="theme">색상 테마</button>
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
     <div id="more-sheet" class="more-sheet" hidden>
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
@@ -50,6 +52,7 @@
       <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
       <button type="button" class="ico-wallet" data-go="expenses">여행 경비</button>
       <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
+      <button type="button" class="ico-palette" data-go="theme">색상 테마</button>
     </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
@@ -445,6 +448,17 @@
     <button type="button" role="menuitem" id="account-menu-open" class="ico-user">내 계정</button>
     <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
   </div>
+
+  <dialog id="theme-dialog" aria-labelledby="theme-heading">
+    <form method="dialog">
+      <h2 id="theme-heading">색상 테마</h2>
+      <p class="hint">누르면 바로 바뀝니다. 이 기기에만 저장되고 일행의 화면은 그대로입니다.</p>
+      <div id="theme-list" class="theme-list" role="radiogroup" aria-labelledby="theme-heading"></div>
+      <div class="dialog-actions">
+        <button value="close" class="primary">닫기</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-heading">
     <div id="account-out">

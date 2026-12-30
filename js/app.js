@@ -754,6 +754,7 @@ for (const go of document.querySelectorAll('[data-go]')) {
   go.onclick = () => {
     const to = go.dataset.go;
     if (to === 'account') { closeMore(); return openAccount(); }
+    if (to === 'theme') { closeMore(); return openTheme(); }
     // 여행 목록에서는 지금 여행으로 돌아간 뒤 그 상자로 간다.
     if (listing()) {
       if (room) location.hash = `#r=${room.id}`;
@@ -1345,6 +1346,44 @@ async function receiveShared() {
     ? `일행과 함께 보는 일정이 모두에게 "${incoming.title}" 일정으로 바뀝니다.`
     : `"${incoming.title}" 일정으로 바뀌고, 이 기기에서 고친 내용은 사라집니다.`;
   openDialog('incoming-dialog', {}, { onSave: accept });
+}
+
+/* ---------- 색상 테마 ---------- */
+
+// 이 기기에만 저장한다. 색은 css/style.css의 :root[data-theme]에, 처음 칠하는 일은 js/theme-boot.js가 한다.
+const THEMES = [
+  { id: 'sky', name: '하늘', note: '맑은 하늘과 바다(기본)', sky: ['#4b9bf0', '#c6e6ff', '#1d6ccf'], sign: '#1f6feb', paper: ['#eef3fb', '#0e1521'] },
+  { id: 'forest', name: '숲', note: '싱그러운 초록', sky: ['#4fae84', '#c8ecd9', '#1f7a52'], sign: '#12805a', paper: ['#edf6f1', '#0d1714'] },
+  { id: 'sunset', name: '노을', note: '따뜻한 주황빛 저녁', sky: ['#f08a5d', '#ffe0bf', '#c24f27'], sign: '#c24a1c', paper: ['#fbf1ec', '#19110e'] },
+  { id: 'lavender', name: '라벤더', note: '차분한 보랏빛', sky: ['#8e70ea', '#e2d9fe', '#6243cc'], sign: '#6d4ae0', paper: ['#f2f0fb', '#13111f'] },
+  { id: 'blossom', name: '벚꽃', note: '화사한 분홍', sky: ['#ee86ab', '#fde0ea', '#c3446f'], sign: '#c8336a', paper: ['#fbf0f4', '#1a0f14'] },
+];
+const THEME_KEY = 'baro-trip:theme';
+const themeNow = () => document.documentElement.dataset.theme || 'sky';
+function applyTheme(id) {
+  const theme = THEMES.find((t) => t.id === id) ?? THEMES[0];
+  if (theme.id === 'sky') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme.id;
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  theme.paper.forEach((color, i) => { if (metas[i]) metas[i].content = color; });
+  try {
+    if (theme.id === 'sky') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, theme.id);
+  } catch { /* 이번에만 바뀐다 */ }
+}
+function openTheme() {
+  const now = themeNow();
+  $('theme-list').replaceChildren(...THEMES.map((t) => {
+    const swatch = h('span', { className: 'theme-swatch', 'aria-hidden': 'true' }, h('i'));
+    swatch.style.background = `linear-gradient(180deg, ${t.sky[0]} 0%, ${t.sky[1]} 55%, ${t.sky[2]} 56%, ${t.sky[2]} 100%)`;
+    swatch.firstChild.style.background = t.sign;
+    return h('label', { className: 'theme-option' },
+      h('input', { type: 'radio', name: 'theme', value: t.id, checked: t.id === now, onchange: () => applyTheme(t.id) }),
+      swatch,
+      h('span', { className: 'theme-name' }, t.name, h('small', {}, t.note)),
+      h('span', { className: 'theme-check', 'aria-hidden': 'true' }));
+  }));
+  openDialog('theme-dialog', {}, {});
 }
 
 /* ---------- 여행 경비 ---------- */
