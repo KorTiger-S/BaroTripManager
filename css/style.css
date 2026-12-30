@@ -946,9 +946,9 @@ body:not(.can-login) .login-only { display: none !important; }
 }
 .tile:hover { background: var(--tint); border-color: transparent; }
 
-#image-dialog { width: min(860px, calc(100vw - 24px)); padding: 20px 12px; }
+#image-dialog { width: min(860px, calc(100vw - 24px)); padding: 2px 12px; }
 #image-dialog h2:focus { outline: none; }
-#image-dialog .dialog-actions { margin: 0 -12px -20px; padding: 12px 12px 20px; }
+#image-dialog .dialog-actions { bottom: -2px; margin: 0 -12px -2px; padding: 12px 12px 2px; }
 .image-frame { margin-top: 12px; overflow: auto; }
 .image-frame img { display: block; width: 100%; cursor: zoom-in; }
 .image-frame .big { width: max(200%, 800px); cursor: zoom-out; }
@@ -1067,14 +1067,19 @@ textarea { resize: vertical; }
 dialog {
   width: min(480px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
-  padding: 22px;
+  /* 위아래 여백의 대부분을 투명한 테두리로 둔다. 스크롤바는 테두리 안쪽에만 그려지므로
+     둥근 모서리에 닿지 않는다(휴대폰 브라우저에서 스크롤바가 모서리 밖으로 삐져나오던 문제). */
+  padding: 4px 22px;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--card);
   color: var(--ink);
-  border: 0;
+  border: solid transparent;
+  border-width: 18px 0;
   border-radius: 24px;
   box-shadow: 0 20px 60px rgb(10 30 70 / .25);
+  /* 스크롤바가 둥근 모서리 밖으로 삐져나오지 않게 창 모양대로 자른다. */
+  clip-path: inset(0 round 24px);
 }
 dialog::backdrop { background: rgb(14 24 44 / .5); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 dialog form { display: grid; gap: 14px; }
@@ -1139,7 +1144,7 @@ dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px;
 .place-zoom button, .map-tools button { min-width: 44px; height: 44px; padding: 0; background: #fff; color: #1b2433; border: 1px solid #dbe3ef; border-radius: 10px; font-size: 1.375rem; line-height: 1; }
 .place-zoom button, .map-tools button { min-width: 44px; height: 44px; padding: 0; background: #fff; color: #1b2433; border: 0; border-radius: 12px; box-shadow: 0 2px 8px rgb(0 20 60 / .18); font-size: 1.375rem; line-height: 1; }
 .hint { color: var(--soft); font-size: .875rem; }
-.dialog-actions { position: sticky; z-index: 1; bottom: -22px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -22px -22px; padding: 12px 22px 22px; background: var(--card); }
+.dialog-actions { position: sticky; z-index: 1; bottom: -4px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -22px -4px; padding: 12px 22px 4px; background: var(--card); }
 
 footer {
   max-width: 1120px;
