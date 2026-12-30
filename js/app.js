@@ -800,6 +800,11 @@ $('todo-jump').onclick = () => {
 
 /* ---------- 대화상자 ---------- */
 
+$('place-help').onclick = () => {
+  $('coords-dialog').showModal();
+  $('coords-dialog').scrollTop = 0;
+};
+
 $('tax').onclick = () => {
   $('tax-dialog').showModal();
   $('tax-dialog').scrollTop = 0;

@@ -172,7 +172,13 @@ export function closePicker() {
 }
 
 $('place-find').onclick = find;
-input.oninput = () => { if (!readLink(input.value)) typed(); };
+// 좌표나 구글 지도 주소를 붙여 넣으면 찾기를 누르지 않아도 바로 쓴다.
+input.oninput = () => {
+  if (readLink(input.value)) return;
+  const at = parseCoords(input.value);
+  if (at) choose(at);
+  else typed();
+};
 input.onkeydown = (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();

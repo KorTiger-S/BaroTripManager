@@ -302,9 +302,12 @@
       <p id="clock-note" class="hint clock-note"></p>
       <label>제목<input name="title" maxlength="120" required autocomplete="off"></label>
       <div class="place">
-        <label for="place">장소</label>
+        <div class="place-head">
+          <label for="place">장소</label>
+          <button type="button" id="place-help" class="help-btn" aria-label="구글 지도에서 위치 가져오는 법" title="구글 지도에서 위치 가져오는 법">?</button>
+        </div>
         <div class="place-search">
-          <input id="place" name="place" maxlength="3000" autocomplete="off" enterkeyhint="search" placeholder="이름 또는 구글 지도 주소">
+          <input id="place" name="place" maxlength="3000" autocomplete="off" enterkeyhint="search" placeholder="이름, 좌표, 지도 주소">
           <button type="button" id="place-find" class="quiet">찾기</button>
         </div>
         <input type="hidden" id="place-coords" name="coords">
@@ -561,6 +564,26 @@
       <p class="hint">카드 결제나 환전은 수수료 때문에 보통 1~2% 더 나옵니다. 카드 명세서의 환율을 알면 위에 직접 적으세요.</p>
       <div class="dialog-actions"><button class="primary">닫기</button></div>
     </form>
+  </dialog>
+
+  <dialog id="coords-dialog" class="guide" aria-labelledby="coords-heading">
+    <h2 id="coords-heading" tabindex="-1" autofocus>구글 지도에서 위치 가져오기</h2>
+    <p>이름으로 찾지 못한 곳은 구글 지도의 좌표(위치를 나타내는 숫자)를 붙여 넣으면 정확히 잡힙니다. 한글 이름 가게도 됩니다.</p>
+    <ol class="steps">
+      <li><img src="icons/coords-1.webp" width="300" height="380" alt="구글 지도에서 가게 자리를 손가락으로 길게 누르는 그림">
+        <div><b>1. 꾹 길게 누르기</b><p>구글 지도 앱에서 가게를 찾은 뒤, 지도 위 그 자리를 길게 누릅니다. 빨간 핀이 꽂힙니다.</p></div></li>
+      <li><img src="icons/coords-2.webp" width="300" height="380" alt="아래 창의 좌표 숫자를 눌러 복사하는 그림">
+        <div><b>2. 숫자 복사하기</b><p>아래에 나온 ‘드롭된 핀’의 숫자(예: 26.2145, 127.6810)를 누르면 복사됩니다. 위쪽 검색창의 숫자를 길게 눌러 복사해도 됩니다.</p></div></li>
+      <li><img src="icons/coords-3.webp" width="300" height="380" alt="바로트립 장소 칸에 좌표를 붙여 넣으면 지도에 핀이 나오는 그림">
+        <div><b>3. 장소 칸에 붙여 넣기</b><p>바로트립의 장소 칸에 붙여 넣으면 지도에 핀이 바로 나옵니다. 가게 이름은 제목에 적어 주세요.</p></div></li>
+    </ol>
+    <h3>PC에서는</h3>
+    <ul>
+      <li>구글 지도에서 그 자리를 마우스 오른쪽 버튼으로 누르면 맨 위에 좌표가 나옵니다. 누르면 복사됩니다.</li>
+      <li>가게를 연 상태의 브라우저 주소창 주소를 통째로 붙여 넣어도 됩니다.</li>
+    </ul>
+    <p class="hint">휴대폰 구글 지도의 ‘공유’ 버튼으로 받은 짧은 주소(maps.app.goo.gl)에는 위치가 들어 있지 않아서, 이름으로 다시 찾게 됩니다.</p>
+    <form method="dialog" class="dialog-actions"><button class="primary">닫기</button></form>
   </dialog>
 
   <dialog id="tax-dialog" class="guide" aria-labelledby="tax-heading">

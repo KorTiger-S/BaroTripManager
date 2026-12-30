@@ -1,13 +1,14 @@
 // 파일들을 한 묶음으로 내려받아 두고, 화면은 늘 한 묶음의 파일만 쓴다.
 // 새 화면에 예전 스크립트가 섞이면 버튼이 눌리지 않는 일이 생기기 때문이다.
 // VERSION은 FILES 내용의 해시다. 파일을 고친 뒤 npm run stamp로 바꾸지 않으면 기기에 새 버전이 가지 않는다.
-const VERSION = 'c0ec6385ec64e438';
+const VERSION = 'c9d69e83818099fd';
 const FILES = [
   './', 'css/style.css', 'js/app.js', 'js/trip.js', 'js/seed.js', 'js/weather.js',
   'js/dom.js', 'js/geo.js', 'js/places.js', 'js/eventmap.js', 'js/pan.js', 'js/picker.js',
   'js/config.js', 'js/sync.js', 'js/tree.js', 'js/money.js', 'js/library.js', 'js/country.js', 'js/covers.js', 'js/packing.js', 'js/account.js', 'js/expenses.js', 'js/theme-boot.js',
   'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-512.png', 'icons/bear.png',
+  'icons/coords-1.webp', 'icons/coords-2.webp', 'icons/coords-3.webp',
   'icons/covers/japan.svg',
   'icons/covers/beach.svg',
   'icons/covers/city.svg',
