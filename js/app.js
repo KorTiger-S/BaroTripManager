@@ -366,6 +366,11 @@ function itemLinks(item) {
       href: item.url, target: '_blank', rel: 'noopener', 'aria-label': `${item.title} 안내 페이지`,
     }, '안내 페이지'));
   }
+  if (!isIdea(item)) {
+    links.push(h('button', {
+      type: 'button', className: 'to-ideas', key: `shelve-${item.id}`, 'aria-label': `${item.title} 일정 보관소로 옮기기`, onclick: () => toIdeas(item.id),
+    }, '보관소로'));
+  }
   links.push(h('button', {
     type: 'button', key: `edit-${item.id}`, 'aria-label': `${item.title} 수정`, onclick: () => openItem(item),
   }, '수정'));
@@ -431,7 +436,7 @@ function renderIdeas() {
       h('div', { className: 'links' }, ...itemLinks(item))),
     h('button', {
       type: 'button', className: 'place-in', key: `plan-${item.id}`, 'aria-label': `${item.title} 일정에 넣기`,
-      onclick: () => openItem(item, { kind: 'see' }),
+      onclick: () => openItem(item, { kind: shelvedKind(item.id) }),
     }, '일정에 넣기'))));
 }
 
@@ -466,7 +471,7 @@ function placeIdea(id, day, beforeId = null) {
   const from = next.days.findIndex((d) => d.items.some((i) => i.id === id));
   const idea = isIdea(item);
   for (const d of next.days) d.items = d.items.filter((i) => i.id !== id);
-  const result = moveInto(next.days[day].items, idea ? { ...item, kind: 'see', time: '' } : item, beforeId);
+  const result = moveInto(next.days[day].items, idea ? { ...item, kind: shelvedKind(id), time: '' } : item, beforeId);
   next.days[day].items = result.items;
   // 제자리에 놓았으면 아무것도 바꾸지 않는다.
   if (JSON.stringify(next.days) === JSON.stringify(trip.days)) return;
@@ -474,6 +479,26 @@ function placeIdea(id, day, beforeId = null) {
     : result.cleared ? `순서에 맞게 '${item.title}'의 시간을 비웠습니다. 시간은 '수정'에서 정하세요.`
       : from !== day ? `${day + 1}일차로 옮겼습니다.` : '순서를 바꿨습니다.';
   commit(next, { message, undo: true, day });
+}
+
+// 정해 둔 일정을 일정 보관소로 옮긴다. 시간과 완료 표시는 비우고, 원래 종류(식사, 관광 등)는
+// 이 기기에 기억해 두었다가 다시 일정에 넣을 때 그대로 쓴다(서버에는 보관소 항목으로만 저장된다).
+const SHELVED = 'baro-trip:shelved-kind';
+function shelvedKinds() {
+  try { return JSON.parse(localStorage.getItem(SHELVED)) ?? {}; } catch { return {}; }
+}
+const shelvedKind = (id) => { const k = shelvedKinds()[id]; return Object.hasOwn(KINDS, k) && k !== 'idea' ? k : 'see'; };
+function toIdeas(id) {
+  const item = find(trip, id);
+  if (!item || isIdea(item)) return;
+  try {
+    // 오래된 기록이 쌓이지 않게 지금 일정에 있는 보관소 항목 것만 남긴다.
+    const ideas = new Set(trip.days.flatMap((d) => d.items.filter(isIdea).map((i) => i.id)));
+    const kept = Object.fromEntries(Object.entries(shelvedKinds()).filter(([k]) => ideas.has(k)).slice(-200));
+    localStorage.setItem(SHELVED, JSON.stringify({ ...kept, [id]: item.kind }));
+  } catch { /* 기억하지 못하면 다시 넣을 때 관광으로 고른다 */ }
+  change((t) => Object.assign(find(t, id), { kind: 'idea', time: '', done: false }),
+    { message: `'${item.title}'을 일정 보관소로 옮겼습니다.`, undo: true });
 }
 
 // 할 일은 할 일 목록 안에서만 순서를 바꾼다.
@@ -561,6 +586,27 @@ $('days').addEventListener('drop', (event) => {
   placeIdea(id, [...$('days').children].indexOf(tab));
 });
 
+// 일정 줄을 일정 보관소 상자에 놓으면 보관소로 옮긴다.
+const ideaBox = $('ideas');
+const shelvable = () => dragged && dragKind === 'item' && find(trip, dragged) && !isIdea(find(trip, dragged));
+ideaBox.addEventListener('dragover', (event) => {
+  if (!shelvable()) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  clearDrop();
+  ideaBox.classList.add('drop-here');
+});
+ideaBox.addEventListener('dragleave', (event) => {
+  if (!ideaBox.contains(event.relatedTarget)) clearDrop();
+});
+ideaBox.addEventListener('drop', (event) => {
+  if (!shelvable()) return;
+  event.preventDefault();
+  const id = dragged;
+  clearDrop();
+  toIdeas(id);
+});
+
 const todoList = $('todo-list');
 todoList.addEventListener('dragover', (event) => {
   if (!dragged || dragKind !== 'todo') return;
@@ -593,6 +639,7 @@ function touchTarget(x, y) {
   if (dragKind === 'todo') return el?.closest?.('#todo-box') ? { todo: dropBefore(y, $('todo-list')) } : null;
   const tab = el?.closest?.('.day-tab');
   if (tab) return { tab };
+  if (el?.closest?.('#ideas') && shelvable()) return { ideas: true };
   if (el?.closest?.('.schedule')) return { before: dropBefore(y) };
   return null;
 }
@@ -606,6 +653,7 @@ function markTouch() {
     if (got.todo) got.todo.classList.add('drop-before');
     else $('todo-list').classList.add('drop-end');
   } else if (got?.tab) got.tab.classList.add('drop-on');
+  else if (got?.ideas) $('ideas').classList.add('drop-here');
   else if (got) {
     document.querySelector('.schedule').classList.add('drop-here');
     if (got.before) got.before.classList.add('drop-before');
@@ -648,6 +696,7 @@ function endTouch(drop) {
   for (const li of document.querySelectorAll('.dragging')) li.classList.remove('dragging');
   if (drop && target && 'todo' in target) moveTodo(id, target.todo?.dataset.id ?? null);
   else if (drop && target?.tab) placeIdea(id, [...$('days').children].indexOf(target.tab));
+  else if (drop && target?.ideas) toIdeas(id);
   else if (drop && target) placeIdea(id, selected, target.before?.dataset.id ?? null);
   return true;
 }

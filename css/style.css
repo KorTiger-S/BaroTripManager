@@ -812,7 +812,7 @@ h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; text-wrap: balanc
 .member-actions button { display: inline-flex; align-items: center; gap: 6px; }
 .waiting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; }
 .waiting-actions .primary { display: inline-flex; align-items: center; gap: 8px; }
-.readonly :is(#add-item, #empty-add, #edit-trip, #idea-add, #todo-form, #import, .drag-handle, #exp-add) { display: none !important; }
+.readonly :is(#add-item, #empty-add, #edit-trip, #idea-add, #todo-form, #import, .drag-handle, #exp-add, .to-ideas) { display: none !important; }
 
 /* 계정 */
 body:not(.can-login) .login-only { display: none !important; }
@@ -920,7 +920,7 @@ body:not(.can-login) .login-only { display: none !important; }
 .idea-list li[draggable=true]:hover { background: color-mix(in srgb, var(--tint) 50%, transparent); border-radius: 12px; }
 .idea-list li.dragging { opacity: .45; }
 .drag-idea .schedule { box-shadow: var(--shadow), inset 0 0 0 2px color-mix(in srgb, var(--sign) 25%, transparent); }
-.schedule.drop-here { box-shadow: var(--shadow), inset 0 0 0 2px var(--sign); }
+.schedule.drop-here, .ideas.drop-here { box-shadow: var(--shadow), inset 0 0 0 2px var(--sign); }
 .timeline { position: relative; }
 .stop.drop-before::after, .timeline.drop-end::after {
   content: "";
