@@ -28,7 +28,21 @@ const me = (role, name = '사람') => ({ role, name, at: 1 });
 const summary = { title: '도쿄', start: '2027-02-26', days: 4, at: 5, country: 'JP', place: '도쿄', done: 1, total: 3 };
 const ok = 200;
 const no = 401;
+const fb = { kind: 'idea', text: '좋아요', at: Date.now(), device: 'phone' };
+const F = '/feedback/' + 'f'.repeat(24);
 const cases = [
+  // 의견 보내기: 누구나 새로 쓸 수만 있고, 읽기·고치기·지우기는 안 된다.
+  ['feedback without login', 'PUT', F, fb, null, ok],
+  ['feedback cannot be read', 'GET', F, undefined, null, no],
+  ['feedback list cannot be read', 'GET', '/feedback', undefined, 'alice', no],
+  ['feedback cannot be overwritten', 'PUT', F, { ...fb, text: '바꿈' }, null, no],
+  ['feedback cannot be deleted', 'DELETE', F, undefined, 'alice', no],
+  ['feedback too long', 'PUT', '/feedback/' + 'g'.repeat(24), { ...fb, text: 'x'.repeat(1001) }, null, no],
+  ['feedback empty', 'PUT', '/feedback/' + 'h'.repeat(24), { ...fb, text: '' }, null, no],
+  ['feedback extra field', 'PUT', '/feedback/' + 'i'.repeat(24), { ...fb, email: 'a@b.c' }, null, no],
+  ['feedback old time', 'PUT', '/feedback/' + 'j'.repeat(24), { ...fb, at: 1 }, null, no],
+  ['feedback short id', 'PUT', '/feedback/abc', fb, null, no],
+  ['feedback logged in', 'PUT', '/feedback/' + 'k'.repeat(24), { ...fb, kind: 'bug', device: 'pc' }, 'alice', ok],
   // 계정 목록
   ['A writes own list', 'PUT', `/users/alice/trips/${room}`, summary, 'alice', ok],
   ['A writes profile', 'PUT', '/users/alice/profile', { name: 'Alice', photo: 'https://lh3.googleusercontent.com/a' }, 'alice', ok],

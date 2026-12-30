@@ -45,6 +45,7 @@
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
     <button type="button" class="go ico-palette wide-only" data-go="theme">색상 테마</button>
+    <button type="button" class="go ico-chat wide-only" data-go="feedback">의견 보내기</button>
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
     <div id="more-sheet" class="more-sheet" hidden>
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
@@ -53,6 +54,7 @@
       <button type="button" class="ico-wallet" data-go="expenses">여행 경비</button>
       <button type="button" class="ico-idea" data-go="ideas">일정 보관소</button>
       <button type="button" class="ico-palette" data-go="theme">색상 테마</button>
+      <button type="button" class="ico-chat" data-go="feedback">의견 보내기</button>
     </div>
     <p class="rail-wish" aria-hidden="true">즐거운 여행<br>되세요!</p>
   </nav>
@@ -277,7 +279,7 @@
     <p class="solo-only">고친 내용은 이 기기의 브라우저에만 저장됩니다. 일행에게 보내려면 다시 공유해 주세요.</p>
     <p id="room-note" class="room-only">고친 내용은 초대 링크를 가진 모두에게 바로 보입니다. 링크를 아는 사람은 누구나 고칠 수 있으니 일행에게만 보내세요.</p>
     <p>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, 장소 검색: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
-    <p>바로트립 · <a href="privacy.html">개인정보 처리방침</a></p>
+    <p>바로트립 · <a href="privacy.html">개인정보 처리방침</a> · <button type="button" class="link-btn" data-go="feedback">의견 보내기</button></p>
   </footer>
 
   <dialog id="item-dialog" aria-labelledby="item-heading">
@@ -451,6 +453,26 @@
     <button type="button" role="menuitem" id="account-menu-open" class="ico-user">내 계정</button>
     <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
   </div>
+
+  <dialog id="feedback-dialog" aria-labelledby="feedback-heading">
+    <form method="dialog">
+      <h2 id="feedback-heading">의견 보내기</h2>
+      <p class="hint">바라는 기능이나 불편한 점을 알려 주세요. 이름이나 연락처는 받지 않아서 답장은 드리지 못합니다.</p>
+      <fieldset class="cat-list feedback-kinds">
+        <legend>어떤 의견인가요?</legend>
+        <label><input type="radio" name="kind" value="idea" checked>기능 제안</label>
+        <label><input type="radio" name="kind" value="bug">불편한 점·오류</label>
+        <label><input type="radio" name="kind" value="other">기타</label>
+      </fieldset>
+      <label>내용<textarea name="text" maxlength="1000" rows="6" required placeholder="예: 일정에 사진을 붙일 수 있으면 좋겠어요."></textarea></label>
+      <p id="feedback-count" class="hint feedback-count">0 / 1000</p>
+      <p class="hint">개인정보(전화번호, 이메일, 초대 링크 등)는 적지 말아 주세요.</p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">보내기</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="theme-dialog" aria-labelledby="theme-heading">
     <form method="dialog">

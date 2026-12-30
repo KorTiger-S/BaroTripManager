@@ -16,7 +16,7 @@ import {
 } from './country.js';
 import { describeChange } from './tree.js';
 import {
-  ROOM_ID, cachedRoom, canSync, createRoom, getCover, getMembers, openRoom, putCover, warmUp,
+  ROOM_ID, cachedRoom, canSync, createRoom, getCover, getMembers, openRoom, putCover, sendFeedback, warmUp,
 } from './sync.js';
 import {
   account, AuthError, canLogin, clientId, cloudList, deleteAccount, dropCloud, inAppBrowser, putCloud,
@@ -755,6 +755,7 @@ for (const go of document.querySelectorAll('[data-go]')) {
     const to = go.dataset.go;
     if (to === 'account') { closeMore(); return openAccount(); }
     if (to === 'theme') { closeMore(); return openTheme(); }
+    if (to === 'feedback') { closeMore(); return openFeedback(); }
     // 여행 목록에서는 지금 여행으로 돌아간 뒤 그 상자로 간다.
     if (listing()) {
       if (room) location.hash = `#r=${room.id}`;
@@ -1389,6 +1390,36 @@ function openTheme() {
       h('span', { className: 'theme-check', 'aria-hidden': 'true' }));
   }));
   openDialog('theme-dialog', {}, {});
+}
+
+/* ---------- 의견 보내기 ---------- */
+
+function openFeedback() {
+  const dialog = $('feedback-dialog');
+  const form = dialog.querySelector('form');
+  const count = () => { $('feedback-count').textContent = `${form.elements.text.value.length} / 1000`; };
+  openDialog('feedback-dialog', { text: form.elements.text.value }, {});
+  count();
+  const error = form.querySelector('.form-error');
+  const send = form.querySelector('button[value=save]');
+  form.oninput = () => { error.textContent = ''; count(); };
+  // 보내는 동안과 보내지 못했을 때는 창을 닫지 않아 적은 글이 남는다.
+  form.onsubmit = async (event) => {
+    if (event.submitter?.value !== 'save') return;
+    event.preventDefault();
+    const text = form.elements.text.value.trim();
+    if (!text) { error.textContent = '내용을 적어 주세요.'; return; }
+    send.disabled = true;
+    send.textContent = '보내는 중…';
+    let ok = false;
+    try { ok = await sendFeedback({ kind: form.elements.kind.value, text }); } catch { /* 아래에서 알린다 */ }
+    send.disabled = false;
+    send.textContent = '보내기';
+    if (!ok) { error.textContent = '보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'; return; }
+    form.reset();
+    dialog.close();
+    toast('의견을 보냈습니다. 고맙습니다!');
+  };
 }
 
 /* ---------- 여행 경비 ---------- */

@@ -74,6 +74,16 @@ const logKey = () => Date.now().toString(36).padStart(9, '0') + crypto.randomUUI
 // locked(멤버 전용인데 로그인하지 않음), denied(로그인했지만 들어갈 수 없음: 주인이 내보냄)
 // onAccess({ owner, locked, members, blocked }): 멤버 목록이 바뀔 때마다
 // ready: 방금 만든 여행이면 서버에 다 올라갈 때까지 기다릴 약속. 실패하면 onStatus('failed')
+// 의견 보내기: 이름이나 연락처 없이 내용만 보낸다. 서버에서는 아무도 읽을 수 없고 Firebase 콘솔에서만 본다.
+export async function sendFeedback({ kind, text }) {
+  const url = new URL(DATABASE_URL);
+  url.pathname = `/feedback/${logKey()}${crypto.randomUUID().slice(0, 12)}.json`;
+  url.searchParams.set('print', 'silent');
+  const device = matchMedia('(min-width: 1100px)').matches ? 'pc' : 'phone';
+  const res = await fetch(url, { method: 'PUT', body: JSON.stringify({ kind, text, at: Date.now(), device }), signal: AbortSignal.timeout(15000) });
+  return res.ok;
+}
+
 // 여행 표지 사진: 일정 옆 images/cover에 둔다(일정 기록에는 남기지 않는다).
 // 받기: 사진 data URL, 없으면 null. 인터넷이 안 되면 예외.
 export async function getCover(id) {

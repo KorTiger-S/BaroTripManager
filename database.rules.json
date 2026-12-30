@@ -5,91 +5,191 @@
         ".read": "$id.length >= 22 && (!data.child('access/locked').exists() || (auth != null && data.child('access/members/' + auth.uid).exists()))",
         ".write": "$id.length >= 22 && !data.exists() && newData.child('trip/start').exists() && newData.child('trip/days').exists() && !newData.child('log').exists() && !newData.child('images').exists() && !newData.child('access/locked').exists() && !newData.child('access/blocked').exists() && (!newData.child('access').exists() || (auth != null && newData.child('access/owner').val() === auth.uid && newData.child('access/members/' + auth.uid + '/role').val() === 'owner'))",
         "trip": {
-          "title": { ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))", ".validate": "newData.isString() && newData.val().length <= 80" },
-          "start": { ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer')) && newData.exists()", ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
-          "rev": { ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))", ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())" },
-          "country": { ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))", ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
+          "title": {
+            ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "start": {
+            ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer')) && newData.exists()",
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+          },
+          "rev": {
+            ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())"
+          },
+          "country": {
+            ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
+          },
           "spot": {
             ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
-            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "lat": { ".validate": "newData.isNumber()" },
-            "lon": { ".validate": "newData.isNumber()" },
-            "$other": { ".validate": false }
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "lat": {
+              ".validate": "newData.isNumber()"
+            },
+            "lon": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
           },
           "days": {
             ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer')) && newData.exists()",
             "$day": {
-              "pos": { ".validate": "newData.isNumber()" },
-              "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
-              "note": { ".validate": "newData.isString() && newData.val().length <= 500" },
-              "zoom": { ".validate": "newData.isNumber()" },
+              "pos": {
+                ".validate": "newData.isNumber()"
+              },
+              "title": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 500"
+              },
+              "zoom": {
+                ".validate": "newData.isNumber()"
+              },
               "items": {
                 "$item": {
-                  "pos": { ".validate": "newData.isNumber()" },
-                  "time": { ".validate": "newData.isString() && newData.val().length <= 5" },
-                  "title": { ".validate": "newData.isString() && newData.val().length <= 120" },
-                  "note": { ".validate": "newData.isString() && newData.val().length <= 2000" },
-                  "kind": { ".validate": "newData.isString() && newData.val().length <= 10" },
-                  "place": { ".validate": "newData.isString() && newData.val().length <= 200" },
-                  "coords": { ".validate": "newData.isString() && newData.val().matches(/^-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}$/)" },
-                  "url": { ".validate": "newData.isString() && newData.val().length <= 10000" },
-                  "image": { ".validate": "newData.isString() && newData.val().matches(/^[0-9A-Za-z_-]{1,40}$/)" },
-                  "done": { ".validate": "newData.isBoolean()" },
-                  "route": { ".validate": "newData.isBoolean()" },
-                  "$other": { ".validate": false }
+                  "pos": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "time": {
+                    ".validate": "newData.isString() && newData.val().length <= 5"
+                  },
+                  "title": {
+                    ".validate": "newData.isString() && newData.val().length <= 120"
+                  },
+                  "note": {
+                    ".validate": "newData.isString() && newData.val().length <= 2000"
+                  },
+                  "kind": {
+                    ".validate": "newData.isString() && newData.val().length <= 10"
+                  },
+                  "place": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "coords": {
+                    ".validate": "newData.isString() && newData.val().matches(/^-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}$/)"
+                  },
+                  "url": {
+                    ".validate": "newData.isString() && newData.val().length <= 10000"
+                  },
+                  "image": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[0-9A-Za-z_-]{1,40}$/)"
+                  },
+                  "done": {
+                    ".validate": "newData.isBoolean()"
+                  },
+                  "route": {
+                    ".validate": "newData.isBoolean()"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
                 }
               },
-              "$other": { ".validate": false }
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "todos": {
             ".write": "data.parent().child('start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
             "$todo": {
-              "pos": { ".validate": "newData.isNumber()" },
-              "text": { ".validate": "newData.isString() && newData.val().length <= 300" },
-              "done": { ".validate": "newData.isBoolean()" },
-              "$other": { ".validate": false }
+              "pos": {
+                ".validate": "newData.isNumber()"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              },
+              "done": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "people": {
             ".write": "data.parent().child('start').exists() && auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid).exists()",
             "$person": {
-              "pos": { ".validate": "newData.isNumber()" },
-              "name": { ".validate": "newData.isString() && newData.val().length <= 20" },
-              "$other": { ".validate": false }
+              "pos": {
+                ".validate": "newData.isNumber()"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "expenses": {
             ".write": "data.parent().child('start').exists() && auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid).exists()",
             "$expense": {
-              "pos": { ".validate": "newData.isNumber()" },
-              "date": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
-              "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
-              "amount": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000" },
-              "payer": { ".validate": "newData.isString() && newData.val().length <= 40" },
-              "split": {
-                "$person": { ".validate": "newData.val() === true" }
+              "pos": {
+                ".validate": "newData.isNumber()"
               },
-              "cat": { ".validate": "newData.isString() && newData.val().length <= 10" },
-              "$other": { ".validate": false }
+              "date": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+              },
+              "title": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "amount": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000"
+              },
+              "payer": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "split": {
+                "$person": {
+                  ".validate": "newData.val() === true"
+                }
+              },
+              "cat": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
-          "$other": { ".validate": false }
+          "$other": {
+            ".validate": false
+          }
         },
         "images": {
           ".write": "root.child('trips/' + $id + '/trip/start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
-          "$key": { ".validate": "newData.isString() && newData.val().length <= 1000000 && newData.val().matches(/^data:image.(webp|png|jpeg);base64,/)" }
+          "$key": {
+            ".validate": "newData.isString() && newData.val().length <= 1000000 && newData.val().matches(/^data:image.(webp|png|jpeg);base64,/)"
+          }
         },
         "log": {
           ".write": "root.child('trips/' + $id + '/trip/start').exists() && (!root.child('trips/' + $id + '/access/locked').exists() || (auth != null && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').exists() && root.child('trips/' + $id + '/access/members/' + auth.uid + '/role').val() !== 'viewer'))",
           "$key": {
             ".validate": "newData.hasChildren(['at', 'text'])",
-            "at": { ".validate": "newData.isNumber()" },
-            "text": { ".validate": "newData.isString() && newData.val().length <= 200" },
-            "who": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "by": { ".validate": "newData.isString() && auth != null && newData.val() === auth.uid" },
-            "undo": { ".validate": "newData.isString() && newData.val().length <= 200000" },
-            "$other": { ".validate": false }
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "who": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "by": {
+              ".validate": "newData.isString() && auth != null && newData.val() === auth.uid"
+            },
+            "undo": {
+              ".validate": "newData.isString() && newData.val().length <= 200000"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "access": {
@@ -105,11 +205,21 @@
             "$uid": {
               ".write": "auth != null && root.child('trips/' + $id + '/trip/start').exists() && ((auth.uid === $uid && !data.parent().parent().child('blocked/' + $uid).exists() && ((newData.exists() && (data.exists() ? (newData.child('role').val() === data.child('role').val() || (newData.child('role').val() === 'owner' && !data.parent().parent().child('owner').exists() && newData.parent().parent().child('owner').val() === auth.uid)) : (newData.child('role').val() === 'editor' || (newData.child('role').val() === 'owner' && newData.parent().parent().child('owner').val() === auth.uid)))) || (!newData.exists() && data.child('role').val() !== 'owner'))) || (auth.uid !== $uid && data.parent().parent().child('owner').val() === auth.uid && (!newData.exists() || (data.exists() && newData.child('role').val() !== 'owner'))))",
               ".validate": "newData.hasChildren(['role', 'name', 'at'])",
-              "role": { ".validate": "newData.isString() && (newData.val() === 'owner' || newData.val() === 'editor' || newData.val() === 'viewer')" },
-              "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
-              "photo": { ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().beginsWith('https://')" },
-              "at": { ".validate": "newData.isNumber()" },
-              "$other": { ".validate": false }
+              "role": {
+                ".validate": "newData.isString() && (newData.val() === 'owner' || newData.val() === 'editor' || newData.val() === 'viewer')"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "photo": {
+                ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().beginsWith('https://')"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "blocked": {
@@ -118,9 +228,13 @@
               ".validate": "newData.val() === true"
             }
           },
-          "$other": { ".validate": false }
+          "$other": {
+            ".validate": false
+          }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "users": {
@@ -128,25 +242,72 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         "profile": {
-          "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
-          "photo": { ".validate": "newData.isString() && newData.val().length <= 500" },
-          "$other": { ".validate": false }
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "photo": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
         "trips": {
           "$id": {
             ".validate": "$id.length >= 22 && $id.length <= 64 && newData.hasChildren(['title', 'start', 'days', 'at'])",
-            "title": { ".validate": "newData.isString() && newData.val().length <= 80" },
-            "start": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
-            "days": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60" },
-            "at": { ".validate": "newData.isNumber()" },
-            "country": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
-            "place": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "done": { ".validate": "newData.isNumber()" },
-            "total": { ".validate": "newData.isNumber()" },
-            "$other": { ".validate": false }
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "start": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+            },
+            "days": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "country": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
+            },
+            "place": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "done": {
+              ".validate": "newData.isNumber()"
+            },
+            "total": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "feedback": {
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.length >= 20 && $id.length <= 40",
+        ".validate": "newData.hasChildren(['kind', 'text', 'at'])",
+        "kind": {
+          ".validate": "newData.isString() && newData.val().matches(/^(idea|bug|other)$/)"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 600000"
+        },
+        "device": {
+          ".validate": "newData.isString() && newData.val().matches(/^(phone|pc)$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }
