@@ -11,7 +11,8 @@ export const stampedVersion = (sw) => /const VERSION = '(\w+)';/.exec(sw)[1];
 
 async function contents(path) {
   const data = await readFile(new URL(path === './' ? 'index.html' : path, root));
-  return path.endsWith('.png') ? data : data.toString('utf8').replaceAll('\r\n', '\n');
+  // 그림 같은 이진 파일은 그대로 해시한다. 글자로 읽으면 바이트가 바뀌어 기기의 검사와 어긋난다.
+  return /\.(png|webp|jpe?g|gif|ico)$/.test(path) ? data : data.toString('utf8').replaceAll('\r\n', '\n');
 }
 
 export async function bundleVersion(sw, read = contents) {
