@@ -141,7 +141,7 @@ function toast(message, undo = null) {
 const LIST = '#trips';
 const HOME = '#home';
 // 주소가 일정이 아닌 화면을 가리키는지(공유 일정을 받는 동안 주소를 #r=로 바꾸지 않는다)
-const browsing = () => location.hash === LIST || location.hash === HOME || location.hash.startsWith('#p=');
+const browsing = () => location.hash === LIST || location.hash === HOME || /^#[pd]=/.test(location.hash);
 // 일정이 아닌 화면(여행 홈, 공개 일정, 내 여행)을 보는 중
 const listing = () => document.body.classList.contains('listing');
 
@@ -1907,6 +1907,8 @@ function showPage(next, pid = null) {
     document.title = '여행 홈 - 바로트립';
     renderHome();
     if (before !== 'home') { scrollTo(0, 0); $('home-title').focus({ preventScroll: true }); }
+    // 일정 화면의 '오사카 일정 더 보기'처럼 여행지를 골라 들어오면 그 목록으로 내린다.
+    if (before !== 'home' && location.hash.startsWith('#d=')) $('pub-title').scrollIntoView({ block: 'start' });
   } else if (next === 'pub') {
     scrollTo(0, 0);
     renderPub(pid).then(() => $('pub-name')?.focus({ preventScroll: true }));
@@ -2203,7 +2205,7 @@ function openLink() {
     showList(true);
     return;
   }
-  if (location.hash === HOME) {
+  if (location.hash === HOME || location.hash.startsWith('#d=')) {
     showPage('home');
     return;
   }

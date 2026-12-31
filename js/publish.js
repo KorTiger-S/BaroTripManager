@@ -4,6 +4,7 @@
 // 지출 하나하나와 사람 이름은 절대 올리지 않는다.
 import { countryOf, guessPlace, isCountry } from './country.js';
 import { CATS } from './expenses.js';
+import { visits } from './discover.js';
 import { coordsText, parseCoords } from './geo.js';
 import { KINDS, isIdea, sortItems } from './trip.js';
 
@@ -171,13 +172,14 @@ export const SORTS = {
   recent: { name: '최근 공개된 순', by: (a, b) => b.at - a.at },
 };
 
-// 여행 홈 거르기: where(all/home/abroad), theme, 검색어(제목·도시·나라·일정 요약)
-export function filterBoard(list, { where = 'all', theme = '', query = '' } = {}) {
+// 여행 홈 거르기: where(all/home/abroad), theme, dest(여행지), 검색어(제목·도시·나라·일정 요약)
+export function filterBoard(list, { where = 'all', theme = '', dest = '', query = '' } = {}) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return list.filter((e) => {
     if (where === 'home' && e.country !== 'KR') return false;
     if (where === 'abroad' && e.country === 'KR') return false;
     if (theme && !e.themes.includes(theme)) return false;
+    if (dest && !visits(e, dest)) return false;
     if (!words.length) return true;
     const hay = `${e.title} ${e.city} ${countryOf(e).name} ${e.summary.join(' ')} ${e.themes.map((t) => THEMES[t]).join(' ')}`.toLowerCase();
     return words.every((w) => hay.includes(w));

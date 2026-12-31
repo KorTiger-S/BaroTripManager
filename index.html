@@ -111,9 +111,26 @@
       </div>
     </div>
     <div id="home-filters" class="filters home-filters" role="group" aria-label="공개 일정 고르기"></div>
+    <section class="home-section" aria-labelledby="dest-title">
+      <div class="section-head">
+        <h2 id="dest-title" class="ico-globe">여행지 둘러보기</h2>
+        <p id="dest-note"></p>
+      </div>
+      <div id="dest-modes" class="dest-modes" role="group" aria-label="여행지 고르는 기준"></div>
+      <ul id="dest-row" class="dest-row"></ul>
+      <button type="button" id="dest-more" class="quiet pub-more" hidden>여행지 더 보기</button>
+    </section>
+    <section id="forme-box" class="home-section" aria-labelledby="forme-title" hidden>
+      <div class="section-head">
+        <h2 id="forme-title" class="ico-bookmark">나와 비슷한 일정</h2>
+        <p>내 여행 목록과 좋아요·저장한 일정의 여행지·나라·테마를 바탕으로 골랐어요.</p>
+      </div>
+      <ul id="forme-cards" class="pub-cards"></ul>
+    </section>
     <section class="home-section" aria-labelledby="pub-title">
       <div class="section-head">
         <h2 id="pub-title" class="ico-megaphone">사람들이 공개한 여행 일정</h2>
+        <a id="dest-clear" href="#home" class="text-btn" hidden>모든 여행지 보기</a>
         <p>다른 여행자들의 일정을 구경하고 그대로 가져와 보세요!</p>
         <label class="sort"><span class="sr">정렬</span><select id="home-sort"></select></label>
       </div>

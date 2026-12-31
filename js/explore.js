@@ -3,8 +3,10 @@
 import { account } from './account.js';
 import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
 import { countryOf, coverOf, flagOf } from './country.js';
+import { destOf, destsOf, forMe, hasProfile, matchScore, profileOf, rankDests, SEASONS, seasonOf, similarTo } from './discover.js';
 import { h } from './dom.js';
 import { CATS } from './expenses.js';
+import { readList } from './library.js';
 import { formatNumber } from './money.js';
 import { pickOf, PICKS } from './picks.js';
 import {
@@ -19,7 +21,8 @@ const PAGE = 6;
 const FRESH_MS = 60000;
 
 let app = null;
-const view = { where: 'all', theme: '', sort: 'hot', query: '', shown: PAGE };
+const view = { where: 'all', theme: '', dest: '', dmode: 'hot', dall: false, sort: 'hot', query: '', shown: PAGE };
+const DEST_PAGE = 10;
 let board = null; // { list, offline, at }
 let marks = null; // { liked: Set, saved: Set, uid }
 const covers = new Map(); // 공개 번호 → 표지 사진(data URL) 또는 null
@@ -57,7 +60,6 @@ const svgCover = (e) => `icons/covers/${coverOf(e.country, `${e.title} ${e.city}
 
 export function initExplore(deps) {
   app = deps;
-  $('home-sort').replaceChildren(...Object.entries(SORTS).map(([k, s]) => h('option', { value: k }, s.name)));
   $('home-sort').onchange = () => { view.sort = $('home-sort').value; view.shown = PAGE; renderHome(); };
   $('home-search').onsubmit = (event) => { event.preventDefault(); $('home-query').blur(); };
   $('home-query').oninput = () => { view.query = $('home-query').value.trim(); view.shown = PAGE; drawHome(); };
@@ -84,7 +86,13 @@ async function refresh(force = false) {
   if (!me) marks = null;
 }
 
+// 여행지는 주소(#d=키)로 고른다. 뒤로 가기로 전체 보기로 돌아온다.
+const destFromHash = () => (location.hash.startsWith('#d=') && destOf(decodeURIComponent(location.hash.slice(3))) ? decodeURIComponent(location.hash.slice(3)) : '');
+const month = () => new Date().getMonth() + 1;
+
 export async function renderHome() {
+  const dest = destFromHash();
+  if (dest !== view.dest) { view.dest = dest; view.shown = PAGE; }
   drawHome();
   await refresh();
   drawHome();
@@ -108,20 +116,75 @@ function filterButtons() {
   ];
 }
 
+// 내 관심: 이 기기의 여행 목록과 좋아요·저장한 일정
+function profile() {
+  const all = board?.list ?? [];
+  const marked = marks ? all.filter((e) => marks.liked.has(e.pid) || marks.saved.has(e.pid)) : [];
+  return profileOf({ trips: readList(), marked });
+}
+
+function drawSorts(p) {
+  const sorts = { ...SORTS, ...(hasProfile(p) ? { match: { name: '나와 비슷한 순' } } : {}) };
+  if (!sorts[view.sort]) view.sort = 'hot';
+  $('home-sort').replaceChildren(...Object.entries(sorts).map(([k, s]) => h('option', { value: k }, s.name)));
+  $('home-sort').value = view.sort;
+}
+
+function drawDests() {
+  const now = month();
+  const modes = { hot: '인기 여행지', month: `${now}월에 가기 좋은 곳`, ...Object.fromEntries(Object.entries(SEASONS).map(([k, s]) => [k, s.name])) };
+  $('dest-modes').replaceChildren(...Object.entries(modes).map(([k, name]) => h('button', {
+    type: 'button', 'aria-pressed': String(view.dmode === k),
+    onclick: () => { view.dmode = k; view.dall = false; drawDests(); },
+  }, name)));
+  const list = [...(board?.list ?? []), ...PICKS];
+  const dests = rankDests(list, { mode: view.dmode, where: view.where, month: now });
+  const note = { hot: '공개 일정의 좋아요와 저장이 많은 여행지부터 보여 줍니다.', month: `${now}월에 날씨가 좋고 여행하기 좋은 곳입니다.` };
+  $('dest-note').textContent = note[view.dmode] ?? `${SEASONS[view.dmode].name}에 여행하기 좋은 곳입니다.${seasonOf(now) === view.dmode ? ' 지금 계절이에요.' : ''}`;
+  const chosen = dests.findIndex((d) => d.key === view.dest);
+  const count = view.dall ? dests.length : Math.max(DEST_PAGE, chosen + 1);
+  $('dest-more').hidden = dests.length <= count;
+  $('dest-more').onclick = () => { view.dall = true; drawDests(); };
+  $('dest-row').replaceChildren(...dests.slice(0, count).map((d) => h('li', {},
+    h('a', {
+      href: view.dest === d.key ? '#home' : `#d=${d.key}`, className: 'dest-tile',
+      'aria-current': view.dest === d.key ? 'true' : 'false',
+      onclick: () => { if (view.dest !== d.key) requestAnimationFrame(() => $('pub-title').scrollIntoView({ behavior: 'smooth', block: 'start' })); },
+    },
+    h('img', { src: `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy' }),
+    h('span', { className: 'dest-name' }, d.name, h('span', { className: 'flag', 'aria-hidden': 'true' }, flagOf(d.country))),
+    h('span', { className: 'dest-note' }, d.note),
+    d.count ? h('span', { className: 'dest-count' }, `일정 ${d.count}개`) : null))));
+}
+
 function drawHome() {
   $('home-filters').replaceChildren(...filterButtons());
-  $('home-sort').value = view.sort;
+  drawDests();
   const me = account();
   const all = board?.list ?? [];
-  const shown = filterBoard(all, view).sort((a, b) => SORTS[view.sort].by(a, b, Date.now()));
+  const p = profile();
+  drawSorts(p);
+  const by = view.sort === 'match'
+    ? (a, b) => matchScore(b, p) - matchScore(a, p) || SORTS.hot.by(a, b, Date.now())
+    : (a, b) => SORTS[view.sort].by(a, b, Date.now());
+  const shown = filterBoard(all, view).sort(by);
+  const dest = destOf(view.dest);
+  $('pub-title').textContent = dest ? `${dest.name}에 다녀온 여행 일정` : '사람들이 공개한 여행 일정';
+  $('dest-clear').hidden = !dest;
+  // 나와 비슷한 일정: 내 것과 이미 저장한 것은 빼고
+  const skip = new Set([...all.filter((e) => e.uid === me?.uid).map((e) => e.pid), ...(marks?.saved ?? [])]);
+  const picked = dest || !hasProfile(p) ? [] : forMe([...all, ...PICKS], p, { skip });
+  $('forme-box').hidden = !picked.length;
+  $('forme-cards').replaceChildren(...picked.map((e) => pubCard(e)));
   $('pub-cards').replaceChildren(...shown.slice(0, view.shown).map((e) => pubCard(e)));
   $('pub-more').hidden = shown.length <= view.shown;
-  const filtered = view.where !== 'all' || view.theme || view.query;
-  $('pub-empty').hidden = !board || all.length > 0;
+  const filtered = view.where !== 'all' || view.theme || view.query || dest;
+  $('pub-empty').hidden = !board || all.length > 0 || Boolean(dest);
   $('home-status').textContent = !board ? '공개 일정을 불러오는 중입니다.'
     : board.failed ? '공개 일정을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'
       : board.offline ? '인터넷이 연결되지 않아 마지막으로 받은 목록을 보여 줍니다.'
-        : all.length && !shown.length && filtered ? '이 조건에 맞는 공개 일정이 없습니다. 다른 테마나 검색어로 찾아보세요.' : '';
+        : dest && !shown.length ? `아직 ${dest.name}에 다녀온 공개 일정이 없습니다. 아래 바로트립 추천을 보거나, ${dest.name}에 다녀왔다면 내 일정을 공개해 주세요.`
+          : all.length && !shown.length && filtered ? '이 조건에 맞는 공개 일정이 없습니다. 다른 테마나 검색어로 찾아보세요.' : '';
   // 바로트립 추천은 같은 조건으로 거른다(없으면 모두).
   const picks = filterBoard(PICKS, view);
   $('pick-cards').replaceChildren(...(picks.length ? picks : PICKS).map((e) => pubCard(e)));
@@ -266,7 +329,9 @@ function drawPub(e, plan) {
       h('button', { type: 'button', className: 'quiet ico-share', onclick: () => sharePub(e) }, '공유'),
       !e.curated && !mine ? h('button', { type: 'button', className: 'text-btn', onclick: () => openReport(e) }, '신고') : null,
       mine ? h('button', { type: 'button', className: 'danger', onclick: () => takeDown(e) }, '공개 내리기') : null),
-    e.themes.length ? h('div', { className: 'chips' }, ...e.themes.map((t) => h('span', { className: 'chip' }, THEMES[t]))) : null,
+    e.themes.length || destsOf(e).length ? h('div', { className: 'chips' },
+      ...destsOf(e).map((k) => h('a', { href: `#d=${k}`, className: 'chip dest-chip ico-pin' }, `${destOf(k).name} 일정 더 보기`)),
+      ...e.themes.map((t) => h('span', { className: 'chip' }, THEMES[t]))) : null,
     e.curated ? h('p', { className: 'hint pub-note' }, `${e.note}. 장소 위치는 대략적이니 가져간 뒤 지도에서 확인해 주세요.`) : null,
     cost ? h('section', { className: 'panel pub-cost-box' },
       h('h2', { className: 'card-title ico-wallet' }, '예상 경비'),
@@ -289,7 +354,16 @@ function drawPub(e, plan) {
     })),
     h('div', { className: 'pub-bottom' },
       h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '이 일정 내 여행으로 가져오기')),
+    similarBox(e),
   ].filter(Boolean));
+}
+
+function similarBox(e) {
+  const list = similarTo(e, [...(board?.list ?? []), ...PICKS]);
+  if (!list.length) return null;
+  return h('section', { className: 'home-section', 'aria-labelledby': 'similar-title' },
+    h('div', { className: 'section-head' }, h('h2', { id: 'similar-title', className: 'ico-idea' }, '비슷한 일정')),
+    h('ul', { className: 'pub-cards' }, ...list.map((x) => pubCard(x))));
 }
 
 async function sharePub(e) {
