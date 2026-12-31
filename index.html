@@ -33,14 +33,15 @@
 <body>
   <!-- 넓은 화면에서는 왼쪽 메뉴, 휴대폰에서는 아래 탭 -->
   <nav class="rail" aria-label="화면 이동">
-    <a href="#trips" class="brand" aria-label="바로트립 여행 목록">
+    <a href="#home" class="brand" aria-label="바로트립 여행 홈">
       <img src="icons/bear.png" alt="" width="136" height="141">
       <span class="wordmark">Baro<b>Trip</b></span>
     </a>
-    <a href="#trips" class="go ico-list">여행 목록</a>
+    <a href="#home" class="go ico-home" data-page="home">여행 홈</a>
+    <a href="#trips" class="go ico-list" data-page="list">내 여행</a>
     <button type="button" class="go ico-cal" data-go="top" aria-current="page">일정</button>
     <button type="button" class="go ico-pin" data-go="route">지도</button>
-    <button type="button" class="go ico-check" data-go="todos">할 일</button>
+    <button type="button" class="go ico-check wide-only" data-go="todos">할 일</button>
     <button type="button" class="go ico-wallet wide-only" data-go="expenses">경비</button>
     <button type="button" class="go ico-swap money-only wide-only" data-go="money">환율</button>
     <button type="button" class="go ico-bookmark wide-only" data-go="manage">여행 관리</button>
@@ -49,6 +50,7 @@
     <button type="button" id="more-go" class="go ico-more narrow-only" aria-haspopup="true" aria-expanded="false" aria-controls="more-sheet">더보기</button>
     <div id="more-sheet" class="more-sheet" hidden>
       <button type="button" class="ico-swap money-only" data-go="money">환율 계산기</button>
+      <button type="button" class="ico-check" data-go="todos">출발 전 할 일</button>
       <button type="button" class="ico-bookmark" data-go="manage">여행 관리</button>
       <button type="button" class="ico-bag" data-go="packing">준비물 체크리스트</button>
       <button type="button" class="ico-wallet" data-go="expenses">여행 경비</button>
@@ -92,10 +94,63 @@
     </div>
   </div>
 
+  <!-- 여행 홈: 다른 사람이 공개한 일정을 구경하고 가져온다 -->
+  <section id="home" class="trip-list home" aria-labelledby="home-title" hidden>
+    <div class="list-hero home-hero">
+      <div class="list-hero-text">
+        <h1 id="home-title" tabindex="-1">어디로 떠나볼까요?</h1>
+        <p>다른 여행자의 일정을 구경하고 내 여행으로 가져오세요.</p>
+        <form id="home-search" class="home-search" role="search">
+          <label><span class="sr">공개 일정 찾기</span><input id="home-query" type="search" placeholder="도시, 나라, 여행 이름으로 찾기" enterkeyhint="search" autocomplete="off"></label>
+        </form>
+      </div>
+      <img class="list-bear" src="icons/bear.png" alt="" width="136" height="141">
+      <div class="hero-actions">
+        <button type="button" id="home-new" class="new-trip ico-plus">새 여행 만들기</button>
+        <button type="button" class="account-btn login-only" aria-haspopup="menu" aria-expanded="false"></button>
+      </div>
+    </div>
+    <div id="home-filters" class="filters home-filters" role="group" aria-label="공개 일정 고르기"></div>
+    <section class="home-section" aria-labelledby="pub-title">
+      <div class="section-head">
+        <h2 id="pub-title" class="ico-megaphone">사람들이 공개한 여행 일정</h2>
+        <p>다른 여행자들의 일정을 구경하고 그대로 가져와 보세요!</p>
+        <label class="sort"><span class="sr">정렬</span><select id="home-sort"></select></label>
+      </div>
+      <p id="home-status" class="hint" role="status"></p>
+      <ul id="pub-cards" class="pub-cards"></ul>
+      <div id="pub-empty" class="empty panel" hidden>
+        <h3>아직 공개된 일정이 없습니다</h3>
+        <p>내 여행을 열고 <b>여행 관리 → 일정 공개하기</b>를 누르면 여기에 올라갑니다. 첫 번째로 공개해 보세요!</p>
+      </div>
+      <button type="button" id="pub-more" class="quiet pub-more" hidden>더 보기</button>
+    </section>
+    <section id="saved-box" class="home-section" aria-labelledby="saved-title" hidden>
+      <div class="section-head"><h2 id="saved-title" class="ico-bookmark">내가 저장한 일정</h2></div>
+      <ul id="saved-cards" class="pub-cards"></ul>
+    </section>
+    <section class="home-section" aria-labelledby="pick-title">
+      <div class="section-head">
+        <h2 id="pick-title" class="ico-idea">바로트립 추천 일정</h2>
+        <p>바로트립이 만든 예시 일정이에요. 가져간 뒤 날짜와 장소를 내 여행에 맞게 고쳐 쓰세요.</p>
+      </div>
+      <ul id="pick-cards" class="pub-cards"></ul>
+    </section>
+    <section id="mine-box" class="home-section" aria-labelledby="mine-title" hidden>
+      <div class="section-head"><h2 id="mine-title" class="ico-send">내가 공개한 일정</h2></div>
+      <ul id="mine-cards" class="pub-cards"></ul>
+    </section>
+  </section>
+
+  <!-- 공개 일정 자세히 보기 -->
+  <section id="pub" class="trip-list pub" aria-labelledby="pub-name" hidden>
+    <div id="pub-body"></div>
+  </section>
+
   <section id="trip-list" class="trip-list" aria-labelledby="list-title" hidden>
     <div class="list-hero">
       <div class="list-hero-text">
-        <h1 id="list-title" tabindex="-1">여행 목록</h1>
+        <h1 id="list-title" tabindex="-1">내 여행</h1>
         <p>지금까지의 여행과 새로운 여행을 확인해 보세요!</p>
       </div>
       <img class="list-bear" src="icons/bear.png" alt="" width="136" height="141">
@@ -257,6 +312,7 @@
           <button type="button" id="import" class="tile ico-up">파일 불러오기</button>
           <button type="button" id="history" class="tile ico-clock room-only">변경 기록</button>
           <button type="button" id="reset" class="tile ico-undo solo-only">처음 일정으로</button>
+          <button type="button" id="publish-open" class="tile ico-send" aria-haspopup="dialog">일정 공개하기<span id="publish-state" class="tile-note"></span></button>
           <button type="button" id="tax" class="tile ico-receipt japan-only" aria-haspopup="dialog">일본 면세 안내</button>
           <button type="button" id="leave" class="tile ico-exit room-only">공유에서 나가기</button>
         </div>
@@ -453,6 +509,67 @@
     <button type="button" role="menuitem" id="account-menu-open" class="ico-user">내 계정</button>
     <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
   </div>
+
+  <dialog id="publish-dialog" aria-labelledby="publish-heading">
+    <form method="dialog">
+      <h2 id="publish-heading">일정 공개하기</h2>
+      <p class="hint">여행 홈에 올려 다른 사람이 구경하고 내 여행으로 가져갈 수 있게 합니다. 언제든 내릴 수 있습니다.</p>
+      <div id="publish-login" class="publish-login" hidden>
+        <p>공개하려면 구글로 로그인해야 합니다. 카드에는 아래에서 정하는 닉네임만 보입니다.</p>
+        <button type="button" class="primary ico-user" data-go="account">로그인하기</button>
+      </div>
+      <div id="publish-fields" class="publish-fields">
+        <label>닉네임<input name="nick" maxlength="20" autocomplete="off" placeholder="예: 여행하는 곰" required></label>
+        <fieldset class="cat-list">
+          <legend>어떤 여행인가요? (여러 개 고를 수 있어요)</legend>
+          <div id="publish-themes" class="cat-list"></div>
+        </fieldset>
+        <label class="check"><input type="checkbox" name="cost"><span id="publish-cost-label">예상 경비 공개(총액과 분류별 합계만)</span></label>
+        <label class="check" id="publish-cover-row"><input type="checkbox" name="cover"><span>표지 사진도 공개</span></label>
+        <div class="publish-note">
+          <p><b>공개되는 것</b> 여행 이름, 나라·도시, 며칠, 떠나는 달, 날짜별 일정(시간·제목·장소·종류), 닉네임</p>
+          <p><b>공개되지 않는 것</b> 메모, 관련 링크, 할 일, 일정 보관소, 함께하는 사람, 초대 링크, 지출 하나하나</p>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button type="button" id="publish-remove" class="danger" hidden>공개 내리기</button>
+        <button value="save" id="publish-save" class="primary">공개하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-heading">
+    <form method="dialog">
+      <h2 id="import-heading">내 여행으로 가져오기</h2>
+      <p id="import-text" class="hint"></p>
+      <label>여행 이름<input name="title" maxlength="80" required autocomplete="off"></label>
+      <label>떠나는 날<input type="date" name="start" required></label>
+      <p class="hint">새 공유 일정으로 만들어지고, 원래 일정에는 아무 영향이 없습니다. 장소와 시간은 꼭 다시 확인해 주세요.</p>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">가져오기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="report-dialog" aria-labelledby="report-heading">
+    <form method="dialog">
+      <h2 id="report-heading">신고하기</h2>
+      <p class="hint">바로트립 관리자에게 알립니다. 신고한 사람은 공개되지 않습니다.</p>
+      <fieldset class="cat-list report-reasons">
+        <legend>이유</legend>
+        <label><input type="radio" name="reason" value="광고·홍보" checked>광고·홍보</label>
+        <label><input type="radio" name="reason" value="개인정보 노출">개인정보 노출</label>
+        <label><input type="radio" name="reason" value="불쾌한 내용">불쾌한 내용</label>
+        <label><input type="radio" name="reason" value="기타">기타</label>
+      </fieldset>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" class="primary">신고하기</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="feedback-dialog" aria-labelledby="feedback-heading">
     <form method="dialog">

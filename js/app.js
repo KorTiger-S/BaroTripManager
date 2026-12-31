@@ -24,6 +24,8 @@ import {
 } from './account.js';
 import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { CATS, digitsOf, settle } from './expenses.js';
+import { initExplore, openPublish, publishNote, renderHome, renderPub } from './explore.js';
+import { forgetMe } from './community.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import {
   arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
@@ -137,6 +139,10 @@ function toast(message, undo = null) {
 /* ---------- 화면 ---------- */
 
 const LIST = '#trips';
+const HOME = '#home';
+// 주소가 일정이 아닌 화면을 가리키는지(공유 일정을 받는 동안 주소를 #r=로 바꾸지 않는다)
+const browsing = () => location.hash === LIST || location.hash === HOME || location.hash.startsWith('#p=');
+// 일정이 아닌 화면(여행 홈, 공개 일정, 내 여행)을 보는 중
 const listing = () => document.body.classList.contains('listing');
 
 function render() {
@@ -820,6 +826,7 @@ function renderPackingTile() {
   const list = readPacking(packId());
   const done = list.filter((i) => i.done).length;
   $('packing-count').textContent = list.length ? `${done} / ${list.length}` : '';
+  $('publish-state').textContent = publishNote(publishKey());
 }
 
 function savePacking(next, { message = '', undo = false } = {}) {
@@ -1392,6 +1399,15 @@ function openTheme() {
   openDialog('theme-dialog', {}, {});
 }
 
+/* ---------- 일정 공개하기 ---------- */
+
+function publishKey() { return room?.id ?? 'local'; }
+function renderPublishState() {
+  $('publish-state').textContent = publishNote(publishKey());
+  if (page() === 'home') renderHome();
+}
+$('publish-open').onclick = () => openPublish({ trip, key: publishKey(), cover: coverPhoto(publishKey()) });
+
 /* ---------- 의견 보내기 ---------- */
 
 function openFeedback() {
@@ -1787,7 +1803,7 @@ function joinRoom(id) {
     onReject: () => toast('저장할 수 없는 내용이라 되돌렸습니다.'),
   });
   renderMembers();
-  if (location.hash !== `#r=${id}` && location.hash !== LIST) history.replaceState(null, '', `${location.pathname}#r=${id}`);
+  if (location.hash !== `#r=${id}` && !browsing()) history.replaceState(null, '', `${location.pathname}#r=${id}`);
 }
 
 function leaveRoom() {
@@ -1798,7 +1814,7 @@ function leaveRoom() {
   selected = initialDay();
   document.body.classList.remove('in-room', 'waiting');
   $('sync-status').textContent = '';
-  if (location.hash !== LIST) history.replaceState(null, '', location.pathname);
+  if (!browsing()) history.replaceState(null, '', location.pathname);
   render();
   refreshForecast();
 }
@@ -1871,22 +1887,34 @@ $('history').onclick = async () => {
 
 /* ---------- 여행 목록 ---------- */
 
-function showList(on) {
-  if (on === listing()) return;
-  document.body.classList.toggle('listing', on);
-  $('trip-list').hidden = !on;
-  // 메뉴에서 지금 화면 표시: 목록이면 '여행 목록', 아니면 '일정'
-  document.querySelector('.rail a.go').setAttribute('aria-current', on ? 'page' : 'false');
-  document.querySelector('.rail [data-go="top"]').setAttribute('aria-current', on ? 'false' : 'page');
-  if (on) {
-    document.title = '여행 목록 - 바로트립';
+// 화면 바꾸기: trip(일정), list(내 여행), home(여행 홈), pub(공개 일정 자세히)
+const page = () => document.body.dataset.page ?? 'trip';
+function showPage(next, pid = null) {
+  const before = page();
+  document.body.dataset.page = next;
+  document.body.classList.toggle('listing', next !== 'trip');
+  $('trip-list').hidden = next !== 'list';
+  $('home').hidden = next !== 'home';
+  $('pub').hidden = next !== 'pub';
+  // 메뉴에서 지금 화면 표시
+  for (const a of document.querySelectorAll('.rail a.go[data-page]')) a.setAttribute('aria-current', a.dataset.page === next ? 'page' : 'false');
+  document.querySelector('.rail [data-go="top"]').setAttribute('aria-current', next === 'trip' ? 'page' : 'false');
+  if (next === 'list') {
+    document.title = '내 여행 - 바로트립';
     renderList();
+    if (before !== 'list') { scrollTo(0, 0); $('list-title').focus({ preventScroll: true }); }
+  } else if (next === 'home') {
+    document.title = '여행 홈 - 바로트립';
+    renderHome();
+    if (before !== 'home') { scrollTo(0, 0); $('home-title').focus({ preventScroll: true }); }
+  } else if (next === 'pub') {
     scrollTo(0, 0);
-    $('list-title').focus({ preventScroll: true });
-  } else {
+    renderPub(pid).then(() => $('pub-name')?.focus({ preventScroll: true }));
+  } else if (before !== 'trip') {
     render();
   }
 }
+const showList = (on) => (on ? showPage('list') : page() !== 'trip' && showPage('trip'));
 
 // 2026.12.26 (토) ~ 12.29 (화)
 const dotDate = (d) => `${d.slice(5, 7)}.${d.slice(8, 10)} (${weekday(d)})`;
@@ -2143,29 +2171,45 @@ $('new-trip').onclick = () => {
     if (!picked && guess) form.elements.country.value = guess;
   };
   openDialog('new-trip-dialog', { title: '', start: addDays(nowIn(zone()).date, 30), count: 3, country: 'JP' }, {
-    async onSave({ title, start, count, country }) {
-      let fresh;
-      try {
-        fresh = normalizeTrip({ title, start, country, days: resizeDays([], Number(count)), todos: [] });
-      } catch {
-        toast('날짜를 확인해 주세요.');
-        return;
-      }
-      if (!canSwitch()) return;
-      // 서버에 올라가는 동안 바로 열어 둔다. 고친 내용은 다 올라간 뒤 보낸다.
-      const id = newRoomId();
-      const made = createRoom(id, fresh);
-      creating = { id, made };
-      remember(summary(id, fresh));
-      location.hash = `#r=${id}`;
-      made.then(() => toast('새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.'), () => {});
+    onSave({ title, start, count, country }) {
+      startTrip({ title, start, country, days: resizeDays([], Number(count)), todos: [] },
+        '새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
     },
   });
 };
 
+// 새 공유 일정을 만들어 연다(새 여행 만들기, 공개 일정 가져오기).
+function startTrip(raw, message) {
+  let fresh;
+  try {
+    fresh = normalizeTrip(raw);
+  } catch {
+    toast('날짜를 확인해 주세요.');
+    return;
+  }
+  if (!canSync) { toast('지금은 새 여행을 만들 수 없습니다.'); return; }
+  if (!canSwitch()) return;
+  // 서버에 올라가는 동안 바로 열어 둔다. 고친 내용은 다 올라간 뒤 보낸다.
+  const id = newRoomId();
+  const made = createRoom(id, fresh);
+  creating = { id, made };
+  remember(summary(id, fresh));
+  location.hash = `#r=${id}`;
+  made.then(() => toast(message), () => {});
+}
+
 function openLink() {
   if (location.hash === LIST) {
     showList(true);
+    return;
+  }
+  if (location.hash === HOME) {
+    showPage('home');
+    return;
+  }
+  const pid = /^#p=([\w-]{1,40})$/.exec(location.hash)?.[1];
+  if (pid) {
+    showPage('pub', pid);
     return;
   }
   // 새 일정을 여는 중이면 불러올 때까지 예전 일정을 보이지 않는다.
@@ -2183,7 +2227,8 @@ async function refreshForecast() {
 }
 
 // 주소만으로 열면 여행 목록부터 보인다. 새 버전으로 바꾸느라 다시 연 경우는 보던 일정으로 돌아간다.
-if (!location.hash && resumeDay === null) history.replaceState(null, '', LIST);
+if (!location.hash && resumeDay === null) history.replaceState(null, '', HOME);
+initExplore({ toast, openDialog, openAccount, startTrip, onPublishChange: renderPublishState });
 const opened = location.hash;
 // 공유 일정을 열 때는 예시 일정과 그 지도를 먼저 불러오지 않는다.
 // 마지막으로 본 공유 일정은 목록을 보는 동안에도 받아 두어 인터넷 없이 열 수 있게 한다.
@@ -2285,6 +2330,8 @@ function renderAccountChip() {
     btn.title = me ? (me.name || me.email) : '로그인';
   }
   if (!me) closeAccountMenu();
+  // 로그인하면 좋아요·저장 표시가, 로그아웃하면 '내가 공개한 일정'이 바뀐다.
+  if (page() === 'home') renderHome();
 }
 
 let menuFrom = null;
@@ -2459,8 +2506,9 @@ $('sign-out').onclick = () => {
   toast('로그아웃했습니다. 이 기기의 여행 목록은 그대로 남습니다.');
 };
 $('delete-account').onclick = async () => {
-  if (!confirm('계정을 지울까요? 계정에 둔 여행 목록과 프로필이 지워집니다.')) return;
+  if (!confirm('계정을 지울까요? 계정에 둔 여행 목록과 프로필, 여행 홈에 공개한 일정과 좋아요·저장 기록이 지워집니다.')) return;
   try {
+    await forgetMe();
     await deleteAccount();
     setPendingDrops([]);
     room?.reconnect();

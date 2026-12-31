@@ -309,6 +309,168 @@
           ".validate": false
         }
       }
+    },
+    "publicMeta": {
+      ".read": true,
+      "$pid": {
+        ".write": "auth != null && !newData.exists() && data.child('info/uid').val() === auth.uid",
+        "info": {
+          ".write": "auth != null && newData.exists() && $pid.length >= 20 && $pid.length <= 40 && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid', 'nick', 'title', 'country', 'city', 'days', 'month', 'summary', 'at', 'stops'])",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "nick": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+          },
+          "country": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
+          },
+          "city": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "days": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
+          },
+          "month": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}$/)"
+          },
+          "summary": {
+            "$d": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            }
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "stops": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2400"
+          },
+          "cover": {
+            ".validate": "newData.isBoolean()"
+          },
+          "themes": {
+            "$t": {
+              ".validate": "newData.val() === true && $t.matches(/^(food|parents|kids|couple|solo|car|budget|rest|activity)$/)"
+            }
+          },
+          "cost": {
+            ".validate": "newData.hasChildren(['currency', 'total', 'heads'])",
+            "currency": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{3}$/)"
+            },
+            "total": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000"
+            },
+            "heads": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50"
+            },
+            "byCat": {
+              "$c": {
+                ".validate": "newData.isNumber() && $c.matches(/^(food|move|stay|see|shop|etc)$/)"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "likes": {
+          ".write": "auth != null && newData.exists() && data.parent().child('info').exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!root.child('liked/' + auth.uid + '/' + $pid).exists() && newData.parent().parent().parent().child('liked/' + auth.uid + '/' + $pid).exists() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (root.child('liked/' + auth.uid + '/' + $pid).exists() && !newData.parent().parent().parent().child('liked/' + auth.uid + '/' + $pid).exists() && newData.val() === data.val() - 1))"
+        },
+        "saves": {
+          ".write": "auth != null && newData.exists() && data.parent().child('info').exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!root.child('saved/' + auth.uid + '/' + $pid).exists() && newData.parent().parent().parent().child('saved/' + auth.uid + '/' + $pid).exists() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (root.child('saved/' + auth.uid + '/' + $pid).exists() && !newData.parent().parent().parent().child('saved/' + auth.uid + '/' + $pid).exists() && newData.val() === data.val() - 1))"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "publicPlan": {
+      ".read": true,
+      "$pid": {
+        ".write": "auth != null && $pid.length >= 20 && $pid.length <= 40 && (newData.exists() ? newData.parent().parent().child('publicMeta/' + $pid + '/info/uid').val() === auth.uid : (root.child('publicMeta/' + $pid + '/info/uid').val() === auth.uid || newData.parent().parent().child('publicMeta/' + $pid + '/info/uid').val() === auth.uid))",
+        "$d": {
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "items": {
+            "$i": {
+              "time": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{2}:[0-9]{2}$/)"
+              },
+              "title": {
+                ".validate": "newData.isString() && newData.val().length <= 120"
+              },
+              "place": {
+                ".validate": "newData.isString() && newData.val().length <= 200"
+              },
+              "coords": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(move|stay|food|see|free)$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "publicCover": {
+      ".read": true,
+      "$pid": {
+        ".write": "auth != null && $pid.length >= 20 && $pid.length <= 40 && (newData.exists() ? newData.parent().parent().child('publicMeta/' + $pid + '/info/uid').val() === auth.uid : (root.child('publicMeta/' + $pid + '/info/uid').val() === auth.uid || newData.parent().parent().child('publicMeta/' + $pid + '/info/uid').val() === auth.uid))",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 400000"
+      }
+    },
+    "liked": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$pid": {
+          ".write": "auth != null && auth.uid === $uid && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === (root.child('publicMeta/' + $pid + '/likes').exists() ? root.child('publicMeta/' + $pid + '/likes').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === root.child('publicMeta/' + $pid + '/likes').val() - 1))",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "saved": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$pid": {
+          ".write": "auth != null && auth.uid === $uid && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === (root.child('publicMeta/' + $pid + '/saves').exists() ? root.child('publicMeta/' + $pid + '/saves').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === root.child('publicMeta/' + $pid + '/saves').val() - 1))",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "reports": {
+      "$pid": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && $pid.length >= 20 && $pid.length <= 40",
+          ".validate": "newData.hasChildren(['at', 'reason'])",
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 600000"
+          },
+          "reason": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

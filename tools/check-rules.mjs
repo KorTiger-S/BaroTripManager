@@ -30,6 +30,9 @@ const ok = 200;
 const no = 401;
 const fb = { kind: 'idea', text: '좋아요', at: Date.now(), device: 'phone' };
 const F = '/feedback/' + 'f'.repeat(24);
+const P = 'p'.repeat(24);
+const info = (uid) => ({ uid, nick: '곰', title: '도쿄', country: 'JP', city: '도쿄', days: 2, month: '2027-02', summary: ['도착', '귀국'], at: Date.now(), stops: 2, themes: { food: true }, cost: { currency: 'JPY', total: 1000, heads: 2, byCat: { food: 1000 } } });
+const plan = [{ title: '도착', items: [{ time: '10:00', title: '공항', kind: 'move', place: '하네다' }] }, { items: [{ title: '귀국', kind: 'move' }] }];
 const cases = [
   // 의견 보내기: 누구나 새로 쓸 수만 있고, 읽기·고치기·지우기는 안 된다.
   ['feedback without login', 'PUT', F, fb, null, ok],
@@ -127,6 +130,37 @@ const cases = [
   ['A cannot claim after B', 'PATCH', `${O}/access`, { owner: 'alice', 'members/alice/role': 'owner' }, 'alice', no],
   ['A (member) still reads', 'GET', `${O}/trip`, undefined, 'alice', ok],
   ['claimed: no login cannot read', 'GET', O, undefined, null, no],
+  // 공개 일정: 로그인한 사람이 공개하고, 누구나 읽고, 좋아요·저장 수는 표시와 함께 1씩만 바뀐다
+  ['publish needs login', 'PATCH', '/', { [`publicMeta/${P}/info`]: info('alice'), [`publicPlan/${P}`]: plan }, null, no],
+  ['publish as someone else', 'PATCH', '/', { [`publicMeta/${P}/info`]: info('bob') }, 'alice', no],
+  ['publish', 'PATCH', '/', { [`publicMeta/${P}/info`]: info('alice'), [`publicPlan/${P}`]: plan, [`publicCover/${P}`]: null }, 'alice', ok],
+  ['anyone reads board', 'GET', '/publicMeta', undefined, null, ok],
+  ['anyone reads plan', 'GET', `/publicPlan/${P}`, undefined, null, ok],
+  ['publish with memo field rejected', 'PATCH', '/', { [`publicPlan/${P}/0/items/0/note`]: '예약번호' }, 'alice', no],
+  ['publish with extra info rejected', 'PATCH', '/', { [`publicMeta/${P}/info`]: { ...info('alice'), room: 'r'.repeat(24) } }, 'alice', no],
+  ['other user cannot overwrite', 'PATCH', '/', { [`publicMeta/${P}/info`]: info('bob') }, 'bob', no],
+  ['other user cannot change plan', 'PUT', `/publicPlan/${P}`, plan, 'bob', no],
+  ['other user cannot unpublish', 'DELETE', `/publicMeta/${P}`, undefined, 'bob', no],
+  ['author adds cover', 'PUT', `/publicCover/${P}`, 'data:image/jpeg;base64,AAAA', 'alice', ok],
+  ['cover must be image', 'PUT', `/publicCover/${P}`, 'javascript:x', 'alice', no],
+  ['bob likes', 'PATCH', '/', { [`liked/bob/${P}`]: 1, [`publicMeta/${P}/likes`]: 1 }, 'bob', ok],
+  ['bob likes twice', 'PATCH', '/', { [`liked/bob/${P}`]: 2, [`publicMeta/${P}/likes`]: 2 }, 'bob', no],
+  ['count +2 rejected', 'PATCH', '/', { [`liked/eve/${P}`]: 1, [`publicMeta/${P}/likes`]: 3 }, 'eve', no],
+  ['count without mark rejected', 'PUT', `/publicMeta/${P}/likes`, 2, 'eve', no],
+  ['mark without count rejected', 'PUT', `/liked/eve/${P}`, 1, 'eve', no],
+  ['like for someone else rejected', 'PATCH', '/', { [`liked/bob/${P}`]: null, [`publicMeta/${P}/likes`]: 0 }, 'eve', no],
+  ['bob reads own likes', 'GET', '/liked/bob', undefined, 'bob', ok],
+  ['eve cannot read bob likes', 'GET', '/liked/bob', undefined, 'eve', no],
+  ['eve saves', 'PATCH', '/', { [`saved/eve/${P}`]: 1, [`publicMeta/${P}/saves`]: 1 }, 'eve', ok],
+  ['bob unlikes', 'PATCH', '/', { [`liked/bob/${P}`]: null, [`publicMeta/${P}/likes`]: 0 }, 'bob', ok],
+  ['unlike without count rejected', 'PATCH', '/', { [`saved/eve/${P}`]: null }, 'eve', no],
+  ['republish keeps counts', 'PUT', `/publicMeta/${P}/info`, { ...info('alice'), title: '도쿄 2' }, 'alice', ok],
+  ['report needs login', 'PUT', `/reports/${P}/x`, { at: Date.now(), reason: '광고' }, null, no],
+  ['eve reports', 'PUT', `/reports/${P}/eve`, { at: Date.now(), reason: '광고' }, 'eve', ok],
+  ['report cannot be read', 'GET', `/reports/${P}`, undefined, 'alice', no],
+  ['report cannot be changed', 'PUT', `/reports/${P}/eve`, { at: Date.now(), reason: '다른 이유' }, 'eve', no],
+  ['author unpublishes', 'PATCH', '/', { [`publicMeta/${P}`]: null, [`publicPlan/${P}`]: null, [`publicCover/${P}`]: null }, 'alice', ok],
+  ['eve drops save after unpublish', 'DELETE', `/saved/eve/${P}`, undefined, 'eve', ok],
 ];
 let bad = 0;
 for (const [name, method, path, body, uid, want] of cases) {

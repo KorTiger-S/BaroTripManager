@@ -1,0 +1,401 @@
+// 여행 홈(#home)과 공개 일정 자세히 보기(#p=번호), 일정 공개하기 창.
+// 앱의 다른 부분(알림, 대화상자, 로그인 창, 새 여행 만들기)은 initExplore로 받아 쓴다.
+import { account } from './account.js';
+import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
+import { countryOf, coverOf, flagOf } from './country.js';
+import { h } from './dom.js';
+import { CATS } from './expenses.js';
+import { formatNumber } from './money.js';
+import { pickOf, PICKS } from './picks.js';
+import {
+  costOf, filterBoard, fromPublic, isPid, MAX_NICK, newPid, nightsText, SORTS, THEMES, toPublic,
+} from './publish.js';
+import { KINDS, addDays, directionsUrl, placeUrl, routeStops } from './trip.js';
+
+const $ = (id) => document.getElementById(id);
+const PUBLISHED = 'baro-trip:published'; // 이 기기의 여행 → 공개 번호(초대 링크 번호는 이 기기에만 둔다)
+const NICK = 'baro-trip:nick';
+const PAGE = 6;
+const FRESH_MS = 60000;
+
+let app = null;
+const view = { where: 'all', theme: '', sort: 'hot', query: '', shown: PAGE };
+let board = null; // { list, offline, at }
+let marks = null; // { liked: Set, saved: Set, uid }
+const covers = new Map(); // 공개 번호 → 표지 사진(data URL) 또는 null
+
+const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 이 기기에 남지 않을 뿐 */ } };
+export const publishedPid = (key) => read(PUBLISHED, {})[key] ?? null;
+const setPublished = (key, pid) => {
+  const all = read(PUBLISHED, {});
+  if (pid) all[key] = pid;
+  else delete all[key];
+  write(PUBLISHED, all);
+};
+
+const symbolOf = (currency) => {
+  const c = [...new Set(['JP', 'VN', 'TH', 'TW', 'KR', 'US', 'FR', 'GB', 'CN', 'HK', 'PH', 'SG', 'MY', 'ID', 'AU', 'CA', 'CH', 'MO'])]
+    .map((code) => countryOf({ country: code })).find((x) => x.currency === currency);
+  return c?.symbol ?? `${currency} `;
+};
+const costText = (cost) => {
+  if (!cost) return '';
+  const sym = symbolOf(cost.currency);
+  const each = cost.heads > 1 ? ` · 1인 ${sym}${formatNumber(Math.round(cost.total / cost.heads))}` : '';
+  return `예상 경비 ${sym}${formatNumber(cost.total, Number.isInteger(cost.total) ? 0 : 2)}${each}`;
+};
+const ago = (at) => {
+  const d = Math.floor((Date.now() - at) / 86400000);
+  if (d < 1) return '오늘 공개';
+  if (d < 7) return `${d}일 전 공개`;
+  if (d < 31) return `${Math.floor(d / 7)}주 전 공개`;
+  return `${new Date(at).getFullYear()}.${new Date(at).getMonth() + 1} 공개`;
+};
+const placeName = (e) => e.city || countryOf(e).name.replace(/\(.*\)/, '');
+const svgCover = (e) => `icons/covers/${coverOf(e.country, `${e.title} ${e.city}`)}.svg`;
+
+export function initExplore(deps) {
+  app = deps;
+  $('home-sort').replaceChildren(...Object.entries(SORTS).map(([k, s]) => h('option', { value: k }, s.name)));
+  $('home-sort').onchange = () => { view.sort = $('home-sort').value; view.shown = PAGE; renderHome(); };
+  $('home-search').onsubmit = (event) => { event.preventDefault(); $('home-query').blur(); };
+  $('home-query').oninput = () => { view.query = $('home-query').value.trim(); view.shown = PAGE; drawHome(); };
+  $('pub-more').onclick = () => { view.shown += PAGE; drawHome(); };
+  $('home-new').onclick = () => $('new-trip').click();
+  $('publish-themes').replaceChildren(...Object.entries(THEMES).map(([k, name]) => h('label', {},
+    h('input', { type: 'checkbox', name: 'themes', value: k }), name)));
+}
+
+/* ---------- 여행 홈 ---------- */
+
+async function refresh(force = false) {
+  if (force || !board || Date.now() - board.at >= FRESH_MS) {
+    try {
+      board = { ...(await loadBoard()), at: Date.now() };
+    } catch {
+      board = board ?? { list: [], offline: true, failed: true, at: 0 };
+    }
+  }
+  const me = account();
+  if (me && marks?.uid !== me.uid) {
+    try { marks = { ...(await loadMarks()), uid: me.uid }; } catch { marks = null; }
+  }
+  if (!me) marks = null;
+}
+
+export async function renderHome() {
+  drawHome();
+  await refresh();
+  drawHome();
+}
+
+function filterButtons() {
+  const list = board?.list ?? [];
+  const where = { all: '전체', home: '국내', abroad: '해외' };
+  const count = (w) => filterBoard(list, { where: w }).length;
+  return [
+    ...Object.entries(where).map(([k, name]) => h('button', {
+      type: 'button', className: k === 'home' ? 'ico-plane' : k === 'abroad' ? 'ico-globe' : '',
+      'aria-pressed': String(view.where === k),
+      onclick: () => { view.where = k; view.shown = PAGE; drawHome(); },
+    }, board ? `${name} (${count(k)})` : name)),
+    ...Object.entries(THEMES).map(([k, name]) => h('button', {
+      type: 'button', className: 'theme-chip',
+      'aria-pressed': String(view.theme === k),
+      onclick: () => { view.theme = view.theme === k ? '' : k; view.shown = PAGE; drawHome(); },
+    }, name)),
+  ];
+}
+
+function drawHome() {
+  $('home-filters').replaceChildren(...filterButtons());
+  $('home-sort').value = view.sort;
+  const me = account();
+  const all = board?.list ?? [];
+  const shown = filterBoard(all, view).sort((a, b) => SORTS[view.sort].by(a, b, Date.now()));
+  $('pub-cards').replaceChildren(...shown.slice(0, view.shown).map((e) => pubCard(e)));
+  $('pub-more').hidden = shown.length <= view.shown;
+  const filtered = view.where !== 'all' || view.theme || view.query;
+  $('pub-empty').hidden = !board || all.length > 0;
+  $('home-status').textContent = !board ? '공개 일정을 불러오는 중입니다.'
+    : board.failed ? '공개 일정을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'
+      : board.offline ? '인터넷이 연결되지 않아 마지막으로 받은 목록을 보여 줍니다.'
+        : all.length && !shown.length && filtered ? '이 조건에 맞는 공개 일정이 없습니다. 다른 테마나 검색어로 찾아보세요.' : '';
+  // 바로트립 추천은 같은 조건으로 거른다(없으면 모두).
+  const picks = filterBoard(PICKS, view);
+  $('pick-cards').replaceChildren(...(picks.length ? picks : PICKS).map((e) => pubCard(e)));
+  const saved = marks ? all.filter((e) => marks.saved.has(e.pid)) : [];
+  $('saved-box').hidden = !saved.length;
+  $('saved-cards').replaceChildren(...saved.map((e) => pubCard(e)));
+  const mine = me ? all.filter((e) => e.uid === me.uid) : [];
+  $('mine-box').hidden = !mine.length;
+  $('mine-cards').replaceChildren(...mine.map((e) => pubCard(e)));
+}
+
+function coverImg(e) {
+  const img = h('img', { src: covers.get(e.pid) ?? svgCover(e), alt: '', loading: 'lazy' });
+  if (e.cover && !covers.has(e.pid)) {
+    covers.set(e.pid, null);
+    loadCover(e.pid).then((url) => {
+      covers.set(e.pid, url);
+      if (url) for (const el of document.querySelectorAll(`img[data-pid="${e.pid}"]`)) el.src = url;
+    }, () => covers.delete(e.pid));
+  }
+  img.dataset.pid = e.pid;
+  return img;
+}
+
+function markButtons(e, big = false) {
+  if (e.curated) return null;
+  const liked = marks?.liked.has(e.pid);
+  const saved = marks?.saved.has(e.pid);
+  return h('div', { className: `marks${big ? ' big' : ''}` },
+    h('button', {
+      type: 'button', className: `mark like${liked ? ' on' : ''}`, 'aria-pressed': String(Boolean(liked)),
+      'aria-label': `좋아요 ${e.likes}`, onclick: (event) => { event.stopPropagation(); toggle('liked', e); },
+    }, big ? `좋아요 ${e.likes}` : String(e.likes)),
+    h('button', {
+      type: 'button', className: `mark save${saved ? ' on' : ''}`, 'aria-pressed': String(Boolean(saved)),
+      'aria-label': `저장 ${e.saves}`, onclick: (event) => { event.stopPropagation(); toggle('saved', e); },
+    }, big ? `저장 ${e.saves}` : String(e.saves)));
+}
+
+function pubCard(e) {
+  const days = e.summary.slice(0, 3);
+  const open = () => { location.hash = `#p=${e.pid}`; };
+  return h('li', { className: `pub-card${e.curated ? ' curated' : ''}` },
+    h('div', { className: 'pub-cover' },
+      coverImg(e),
+      h('span', { className: 'cover-badge ico-pin' }, placeName(e)),
+      h('span', { className: 'pub-nights' }, nightsText(e.days))),
+    h('div', { className: 'pub-body' },
+      h('h3', {},
+        h('button', { type: 'button', className: 'open', onclick: open }, e.title),
+        h('span', { className: 'flag', title: countryOf(e).name, 'aria-hidden': 'true' }, flagOf(e.country))),
+      e.themes.length ? h('p', { className: 'pub-themes' }, e.themes.slice(0, 3).map((t) => `#${THEMES[t].replace(/ /g, '')}`).join(' ')) : null,
+      h('ol', { className: 'pub-days' },
+        ...days.map((s, i) => h('li', {}, h('b', {}, `${i + 1}일차`), ` ${s}`)),
+        e.summary.length > 3 ? h('li', { className: 'more-days' }, `외 ${e.summary.length - 3}일`) : null),
+      e.cost ? h('p', { className: 'pub-cost ico-wallet' }, costText(e.cost)) : null,
+      h('div', { className: 'pub-foot' },
+        h('span', { className: 'pub-author' },
+          h('img', { src: 'icons/bear.png', alt: '', width: 68, height: 70 }),
+          h('span', {}, e.nick)),
+        markButtons(e))));
+}
+
+async function toggle(kind, e) {
+  if (!account()) {
+    app.toast(kind === 'liked' ? '로그인하면 좋아요를 누를 수 있어요.' : '로그인하면 마음에 드는 일정을 저장해 둘 수 있어요.');
+    app.openAccount();
+    return;
+  }
+  if (!marks) {
+    try { marks = { ...(await loadMarks()), uid: account().uid }; } catch { app.toast('인터넷 연결을 확인해 주세요.'); return; }
+  }
+  const set = marks[kind];
+  const on = !set.has(e.pid);
+  try {
+    const count = await setMark(kind, e.pid, on);
+    if (on) set.add(e.pid);
+    else set.delete(e.pid);
+    for (const x of [e, ...(board?.list ?? []).filter((b) => b.pid === e.pid)]) x[kind === 'liked' ? 'likes' : 'saves'] = count;
+    if (kind === 'saved') app.toast(on ? '저장했습니다. 여행 홈의 ‘내가 저장한 일정’에서 다시 볼 수 있어요.' : '저장을 취소했습니다.');
+  } catch (error) {
+    app.toast(error.message || '잠시 뒤 다시 눌러 주세요.');
+  }
+  if (location.hash.startsWith('#p=')) renderPub(e.pid, e);
+  else drawHome();
+}
+
+/* ---------- 자세히 보기 ---------- */
+
+let shownPid = null;
+export async function renderPub(pid, known = null) {
+  shownPid = pid;
+  const body = $('pub-body');
+  const pick = pickOf(pid);
+  let entry = known ?? pick ?? board?.list.find((e) => e.pid === pid) ?? null;
+  let plan = pick?.plan ?? entry?.plan ?? null;
+  if (!plan) {
+    if (!entry) body.replaceChildren(h('p', { className: 'hint pub-loading' }, '불러오는 중입니다.'));
+    if (!isPid(pid)) return drawMissing();
+    try {
+      const got = await loadEntry(pid);
+      if (shownPid !== pid) return;
+      if (!got) return drawMissing();
+      entry = { ...got.entry, likes: entry?.likes ?? got.entry.likes, saves: entry?.saves ?? got.entry.saves };
+      plan = got.plan;
+      entry.plan = plan;
+    } catch {
+      body.replaceChildren(h('div', { className: 'empty panel' },
+        h('h3', {}, '일정을 불러오지 못했습니다'),
+        h('p', {}, '인터넷 연결을 확인한 뒤 다시 열어 주세요.'),
+        h('div', { className: 'empty-actions' }, h('a', { href: '#home', className: 'quiet' }, '여행 홈으로'))));
+      return;
+    }
+  }
+  if (account() && !marks) refresh().then(() => { if (shownPid === pid && marks) drawPub(entry, plan); });
+  drawPub(entry, plan);
+}
+
+function drawMissing() {
+  $('pub-body').replaceChildren(h('div', { className: 'empty panel' },
+    h('h3', {}, '공개가 내려간 일정입니다'),
+    h('p', {}, '작성자가 공개를 내렸거나 주소가 잘못되었습니다.'),
+    h('div', { className: 'empty-actions' }, h('a', { href: '#home', className: 'quiet' }, '여행 홈으로'))));
+}
+
+function drawPub(e, plan) {
+  document.title = `${e.title} - 바로트립`;
+  const me = account();
+  const mine = me && e.uid === me.uid;
+  const cost = e.cost;
+  $('pub-body').replaceChildren(...[
+    h('a', { href: '#home', className: 'back ico-prev' }, '여행 홈'),
+    h('div', { className: 'pub-hero' },
+      coverImg(e),
+      h('div', { className: 'pub-hero-text' },
+        h('p', { className: 'pub-where' }, `${flagOf(e.country)} ${countryOf(e).name.replace(/\(.*\)/, '')} · ${placeName(e)} · ${nightsText(e.days)}`),
+        h('h1', { id: 'pub-name', tabIndex: -1 }, e.title),
+        h('p', { className: 'pub-by' }, e.curated ? '바로트립이 만든 예시 일정' : `${e.nick} · ${ago(e.at)}`))),
+    h('div', { className: 'pub-actions' },
+      h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '일정 가져오기'),
+      markButtons(e, true),
+      h('button', { type: 'button', className: 'quiet ico-share', onclick: () => sharePub(e) }, '공유'),
+      !e.curated && !mine ? h('button', { type: 'button', className: 'text-btn', onclick: () => openReport(e) }, '신고') : null,
+      mine ? h('button', { type: 'button', className: 'danger', onclick: () => takeDown(e) }, '공개 내리기') : null),
+    e.themes.length ? h('div', { className: 'chips' }, ...e.themes.map((t) => h('span', { className: 'chip' }, THEMES[t]))) : null,
+    e.curated ? h('p', { className: 'hint pub-note' }, `${e.note}. 장소 위치는 대략적이니 가져간 뒤 지도에서 확인해 주세요.`) : null,
+    cost ? h('section', { className: 'panel pub-cost-box' },
+      h('h2', { className: 'card-title ico-wallet' }, '예상 경비'),
+      h('p', { className: 'pub-cost-total' }, costText(cost).replace('예상 경비 ', '')),
+      h('ul', { className: 'pub-cost-cats' }, ...Object.entries(cost.byCat).map(([k, n]) => h('li', {},
+        h('span', {}, CATS[k]), h('b', {}, `${symbolOf(cost.currency)}${formatNumber(n, Number.isInteger(n) ? 0 : 2)}`)))),
+      h('p', { className: 'hint' }, `작성자가 실제로 쓴 돈의 합계입니다(${cost.heads}명 기준, 현지 통화).`)) : null,
+    h('ol', { className: 'pub-plan' }, ...plan.map((d, i) => {
+      const stops = routeStops(d.items.filter((x) => x.place).map((x) => ({ ...x, route: true })));
+      return h('li', { className: 'panel pub-day' },
+        h('div', { className: 'pub-day-head' },
+          h('h2', {}, h('b', {}, `${i + 1}일차`), d.title ? ` ${d.title}` : ''),
+          stops.length > 1 ? h('a', { href: directionsUrl(stops), target: '_blank', rel: 'noopener', className: 'text-btn' }, '경로 보기') : null),
+        d.items.length ? h('ul', { className: 'pub-items' }, ...d.items.map((x) => h('li', {},
+          h('span', { className: 'pub-time' }, x.time || '미정'),
+          h('span', { className: `kind kind-${x.kind}` }, KINDS[x.kind]),
+          h('span', { className: 'pub-item-text' },
+            h('b', {}, x.title),
+            x.place ? h('a', { href: placeUrl(x), target: '_blank', rel: 'noopener' }, x.place) : null)))) : h('p', { className: 'hint' }, '자유 일정'));
+    })),
+    h('div', { className: 'pub-bottom' },
+      h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '이 일정 내 여행으로 가져오기')),
+  ].filter(Boolean));
+}
+
+async function sharePub(e) {
+  const url = `${location.origin}${location.pathname}#p=${e.pid}`;
+  try {
+    if (navigator.share) await navigator.share({ title: e.title, text: `${e.title} - 바로트립`, url });
+    else { await navigator.clipboard.writeText(url); app.toast('링크를 복사했습니다.'); }
+  } catch { /* 취소 */ }
+}
+
+function openImport(e, plan) {
+  $('import-text').textContent = `“${e.title}” ${nightsText(e.days)} 일정을 내 새 여행으로 복사합니다.`;
+  const start = addDays(new Date().toISOString().slice(0, 10), 30);
+  app.openDialog('import-dialog', { title: e.title.replace(/^예시:\s*/, ''), start }, {
+    onSave({ title, start: from }) {
+      app.startTrip(fromPublic(e, plan, { title, start: from }), '가져온 일정을 새 여행으로 만들었습니다. 날짜와 장소를 확인해 주세요.');
+    },
+  });
+}
+
+function openReport(e) {
+  if (!account()) { app.toast('로그인한 뒤 신고할 수 있어요.'); app.openAccount(); return; }
+  app.openDialog('report-dialog', {}, {
+    async onSave({ reason }) {
+      try {
+        await report(e.pid, reason);
+        app.toast('신고를 받았습니다. 확인 뒤 처리하겠습니다.');
+      } catch { app.toast('신고하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+    },
+  });
+}
+
+async function takeDown(e) {
+  if (!confirm('공개를 내릴까요? 여행 홈에서 사라지고 좋아요·저장 수도 지워집니다. 내 여행은 그대로입니다.')) return;
+  try {
+    await unpublish(e.pid);
+    for (const [k, v] of Object.entries(read(PUBLISHED, {}))) if (v === e.pid) setPublished(k, null);
+    if (board) board.list = board.list.filter((b) => b.pid !== e.pid);
+    app.toast('공개를 내렸습니다.');
+    if (location.hash === `#p=${e.pid}`) location.hash = '#home';
+    app.onPublishChange?.();
+  } catch (error) { app.toast(error.message); }
+}
+
+/* ---------- 공개하기 창 ---------- */
+
+// trip: 지금 여행, key: 이 기기에서 여행을 가리키는 값(공유 일정 번호 또는 local), cover: 표지 사진
+export function openPublish({ trip, key, cover }) {
+  const dialog = $('publish-dialog');
+  const form = dialog.querySelector('form');
+  const me = account();
+  const pid = publishedPid(key);
+  const entry = pid ? board?.list.find((e) => e.pid === pid) : null;
+  $('publish-login').hidden = Boolean(me);
+  $('publish-fields').hidden = !me;
+  $('publish-save').hidden = !me;
+  $('publish-remove').hidden = !me || !pid;
+  $('publish-save').textContent = pid ? '다시 올리기' : '공개하기';
+  $('publish-heading').textContent = pid ? '공개한 일정 고치기' : '일정 공개하기';
+  const cost = costOf(trip);
+  form.elements.cost.disabled = !cost;
+  $('publish-cost-label').textContent = cost
+    ? `예상 경비 공개: ${costText({ ...cost }).replace('예상 경비 ', '')} (총액과 분류별 합계만)`
+    : '예상 경비 공개(적어 둔 지출이 없습니다)';
+  $('publish-cover-row').hidden = !cover;
+  $('publish-login').querySelector('button').onclick = () => { dialog.close(); app.openAccount(); };
+  const themes = new Set(entry?.themes ?? []);
+  for (const box of form.querySelectorAll('input[name=themes]')) box.checked = themes.has(box.value);
+  app.openDialog('publish-dialog', {
+    nick: entry?.nick ?? read(NICK, ''),
+    cost: Boolean(entry?.cost),
+    cover: Boolean(cover && (entry ? entry.cover : true)),
+  }, {});
+  const error = form.querySelector('.form-error');
+  const save = $('publish-save');
+  form.onsubmit = async (event) => {
+    if (event.submitter?.value !== 'save') return;
+    event.preventDefault();
+    const nick = form.elements.nick.value.trim().slice(0, MAX_NICK);
+    if (!nick) { error.textContent = '닉네임을 적어 주세요.'; return; }
+    if (!trip.days.some((d) => d.items.some((i) => i.kind !== 'idea'))) { error.textContent = '공개할 일정이 없습니다. 일정을 먼저 넣어 주세요.'; return; }
+    const picked = [...form.querySelectorAll('input[name=themes]:checked')].map((b) => b.value);
+    const id = pid ?? newPid();
+    save.disabled = true;
+    save.textContent = '올리는 중…';
+    try {
+      const copy = toPublic(trip, { uid: account().uid, nick, themes: picked, withCost: form.elements.cost.checked });
+      await publish(id, copy, cover && form.elements.cover.checked ? cover : null);
+      write(NICK, nick);
+      setPublished(key, id);
+      board = null;
+      dialog.close();
+      app.toast(pid ? '공개한 일정을 새로 올렸습니다.' : '여행 홈에 공개했습니다. 고맙습니다!', null);
+      app.onPublishChange?.();
+    } catch (err) {
+      error.textContent = err.message || '공개하지 못했습니다. 인터넷 연결을 확인해 주세요.';
+    } finally {
+      save.disabled = false;
+      save.textContent = pid ? '다시 올리기' : '공개하기';
+    }
+  };
+  $('publish-remove').onclick = async () => {
+    dialog.close();
+    await takeDown(entry ?? { pid });
+  };
+}
+
+// 여행 관리의 '일정 공개하기' 단추 아래 작은 글씨
+export const publishNote = (key) => (publishedPid(key) ? '공개 중' : '');
