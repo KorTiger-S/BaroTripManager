@@ -109,12 +109,15 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 /* 창이 떠 있는 동안 뒤의 화면이 같이 스크롤되지 않게 잠근다. 스크롤바가 사라져도 화면이 옆으로 밀리지 않게 자리를 둔다. */
 html:has(dialog[open]) { overflow: hidden; }
 html { scrollbar-gutter: stable; }
+/* 나라 깃발: 윈도에는 깃발 그림 글자가 없어 "KR"처럼 보이므로 깃발만 담은 작은 글꼴을 쓴다.
+   Twemoji(CC-BY 4.0, https://github.com/twitter/twemoji)의 그림, country-flag-emoji-polyfill(MIT)의 글꼴에서 이 앱의 나라만 남겼다. */
+@font-face { font-family: "Baro Flags"; src: url("../fonts/flags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
 body {
   margin: 0;
   padding-left: var(--rail);
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  font: 16px/1.55 "Baro Flags", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

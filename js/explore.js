@@ -99,15 +99,14 @@ export async function renderHome() {
 }
 
 function filterButtons() {
-  const list = board?.list ?? [];
+  // 공개 일정 수는 붙이지 않는다. 아직 공개된 일정이 적을 때 '국내 (0)'처럼 보여 고장 난 것 같다.
   const where = { all: '전체', home: '국내', abroad: '해외' };
-  const count = (w) => filterBoard(list, { where: w }).length;
   return [
     ...Object.entries(where).map(([k, name]) => h('button', {
       type: 'button', className: k === 'home' ? 'ico-plane' : k === 'abroad' ? 'ico-globe' : '',
       'aria-pressed': String(view.where === k),
       onclick: () => { view.where = k; view.shown = PAGE; drawHome(); },
-    }, board ? `${name} (${count(k)})` : name)),
+    }, name)),
     ...Object.entries(THEMES).map(([k, name]) => h('button', {
       type: 'button', className: 'theme-chip',
       'aria-pressed': String(view.theme === k),
@@ -138,7 +137,14 @@ function drawDests() {
     onclick: () => { view.dmode = k; view.dall = false; drawDests(); },
   }, name)));
   const list = [...(board?.list ?? []), ...PICKS];
-  const dests = rankDests(list, { mode: view.dmode, where: view.where, month: now });
+  const ranked = rankDests(list, { mode: view.dmode, where: view.where, month: now });
+  // 검색어가 여행지·나라 이름에 맞으면 그 여행지만(예: '일본'이면 일본 여행지). 맞는 곳이 없으면 모두.
+  const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? ranked.filter((d) => {
+    const hay = [d.name, countryOf(d).name, d.note, ...d.also].join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  }) : [];
+  const dests = found.length ? found : ranked;
   const note = { hot: '공개 일정의 좋아요와 저장이 많은 여행지부터 보여 줍니다.', month: `${now}월에 날씨가 좋고 여행하기 좋은 곳입니다.` };
   $('dest-note').textContent = note[view.dmode] ?? `${SEASONS[view.dmode].name}에 여행하기 좋은 곳입니다.${seasonOf(now) === view.dmode ? ' 지금 계절이에요.' : ''}`;
   const chosen = dests.findIndex((d) => d.key === view.dest);

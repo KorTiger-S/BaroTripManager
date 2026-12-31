@@ -70,6 +70,8 @@ API 키가 필요 없는 삽입 주소(`maps?output=embed`)를 씁니다. 구글
 
 ## 개발
 
+- **나라 깃발 글꼴**. 윈도에는 깃발 그림 글자가 없어 🇰🇷가 "KR"처럼 보이므로 `fonts/flags.woff2`(9KB)를 씁니다. [Twemoji](https://github.com/twitter/twemoji)의 깃발 그림(CC-BY 4.0)을 담은 [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill)의 글꼴(MIT)에서 `js/country.js`의 나라만 남긴 것입니다. 나라를 더하면 같은 방법(fontTools로 그 나라 깃발 리거처만 남기기)으로 다시 만듭니다.
+
 빌드 과정과 외부 라이브러리가 없습니다.
 
 ```sh
