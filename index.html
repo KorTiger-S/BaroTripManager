@@ -96,7 +96,7 @@
 
   <!-- 여행 홈: 다른 사람이 공개한 일정을 구경하고 가져온다 -->
   <section id="home" class="trip-list home" aria-labelledby="home-title" hidden>
-    <div class="list-hero home-hero">
+    <div class="list-hero home-hero slim">
       <div class="list-hero-text">
         <h1 id="home-title" tabindex="-1">어디로 떠나볼까요?</h1>
         <form id="home-search" class="home-search" role="search">
@@ -155,10 +155,9 @@
   </section>
 
   <section id="trip-list" class="trip-list" aria-labelledby="list-title" hidden>
-    <div class="list-hero">
+    <div class="list-hero slim">
       <div class="list-hero-text">
         <h1 id="list-title" tabindex="-1">내 여행</h1>
-        <p>지금까지의 여행과 새로운 여행을 확인해 보세요!</p>
       </div>
       <img class="list-bear" src="icons/bear.png" alt="" width="136" height="141">
       <div class="hero-actions">
@@ -167,26 +166,24 @@
       </div>
     </div>
     <div class="list-tools">
-      <div id="list-filters" class="filters" role="group" aria-label="여행 고르기">
+      <div id="list-filters" class="seg" role="group" aria-label="여행 고르기">
         <button type="button" data-filter="all" aria-pressed="true">전체</button>
-        <button type="button" data-filter="home" class="ico-plane" aria-pressed="false">국내</button>
-        <button type="button" data-filter="abroad" class="ico-globe" aria-pressed="false">해외</button>
+        <button type="button" data-filter="home" aria-pressed="false">국내</button>
+        <button type="button" data-filter="abroad" aria-pressed="false">해외</button>
       </div>
-      <label class="sort"><span class="sr">정렬</span>
-        <select id="list-sort">
-          <option value="date">출발일순</option>
-          <option value="recent">최근 연 순</option>
-        </select>
-      </label>
+      <button type="button" id="list-sort" class="sort-toggle ico-swap">출발일순</button>
     </div>
     <div id="list-empty" class="empty" hidden>
       <h3>아직 함께 쓰는 여행이 없습니다</h3>
       <p>위의 새 여행 만들기를 누르거나, 일행에게 받은 초대 링크를 열면 여기에 생깁니다.</p>
     </div>
     <p id="list-none" class="hint list-none" hidden>이 조건에 맞는 여행이 없습니다.</p>
+    <h2 id="coming-title" class="list-group" hidden>다가오는 여행</h2>
     <ul id="trip-cards" class="trip-cards"></ul>
+    <h2 id="past-title" class="list-group" hidden>지난 여행</h2>
+    <ul id="past-cards" class="trip-cards"></ul>
+    <button type="button" id="past-more" class="quiet pub-more" hidden></button>
     <input type="file" id="cover-file" accept="image/*" hidden>
-    <nav id="list-pages" class="pages" aria-label="쪽 넘기기" hidden></nav>
     <p id="list-hint" class="hint">다른 기기에서는 초대 링크를 한 번 열면 여기에 생깁니다.</p>
   </section>
 
