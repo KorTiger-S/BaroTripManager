@@ -68,3 +68,18 @@ test('이 일정과 비슷한 일정', () => {
   const list = [me, E('x', { city: '오사카', themes: ['food'] }), E('y', { city: '도쿄' }), E('z', { country: 'FR', city: '파리', days: 9 })];
   assert.deepEqual(similarTo(me, list).map((e) => e.pid), ['x', 'y']);
 });
+
+test('여행지마다 일정 보관소(추천 장소)가 있다', async () => {
+  const { SPOTS } = await import('../js/spots.js');
+  const { KINDS } = await import('../js/trip.js');
+  for (const d of DESTS) {
+    const list = SPOTS[d.key];
+    assert.ok(list?.length >= 7, d.key);
+    assert.equal(new Set(list.map((s) => s.title)).size, list.length, d.key);
+    for (const s of list) {
+      assert.ok(Object.hasOwn(KINDS, s.kind) && s.kind !== 'idea', `${d.key} ${s.title}`);
+      assert.ok(s.title.length <= 120 && s.place && s.place.length <= 200 && s.note.length <= 80, `${d.key} ${s.title}`);
+    }
+  }
+  assert.deepEqual(Object.keys(SPOTS).sort(), DESTS.map((d) => d.key).sort());
+});

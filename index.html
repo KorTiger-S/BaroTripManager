@@ -120,6 +120,17 @@
       <ul id="dest-row" class="dest-row"></ul>
       <button type="button" id="dest-more" class="quiet pub-more" hidden>여행지 더 보기</button>
     </section>
+    <section id="spots-box" class="home-section" aria-labelledby="spots-title" hidden>
+      <div class="section-head">
+        <h2 id="spots-title" class="ico-idea">일정 보관소</h2>
+        <p id="spots-note"></p>
+      </div>
+      <ul id="spots-cards" class="spot-cards"></ul>
+      <div class="spots-actions">
+        <button type="button" id="spots-all" class="quiet"></button>
+        <button type="button" id="spots-new" class="primary ico-plus">이 장소들로 새 여행 만들기</button>
+      </div>
+    </section>
     <section id="forme-box" class="home-section" aria-labelledby="forme-title" hidden>
       <div class="section-head">
         <h2 id="forme-title" class="ico-bookmark">나와 비슷한 일정</h2>
@@ -271,7 +282,10 @@
         <p id="idea-drag-hint" class="hint drag-hint">끌어서 일정의 원하는 자리나 날짜 탭에 놓으면 바로 들어갑니다.</p>
         <ul id="idea-list" class="idea-list"></ul>
         <p id="idea-empty" class="hint">가 보고 싶은 곳, 먹고 싶은 것을 날짜 없이 모아 두세요. 마음이 정해지면 '일정에 넣기'로 원하는 날에 옮깁니다. 정해 둔 일정도 '보관소로'를 누르거나 여기로 끌어다 놓으면 옮겨집니다.</p>
-        <button type="button" id="idea-add" class="quiet idea-add">보관소에 추가</button>
+        <div class="idea-buttons">
+          <button type="button" id="idea-add" class="quiet idea-add">보관소에 추가</button>
+          <button type="button" id="idea-spots" class="quiet idea-add ico-idea" aria-haspopup="dialog" hidden>추천 장소</button>
+        </div>
       </details>
     </section>
     </div>
@@ -552,6 +566,19 @@
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button type="button" id="publish-remove" class="danger" hidden>공개 내리기</button>
         <button value="save" id="publish-save" class="primary">공개하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="spots-dialog" aria-labelledby="spots-heading">
+    <form method="dialog">
+      <h2 id="spots-heading">추천 장소</h2>
+      <label id="spots-dest-row">여행지<select id="spots-dest"></select></label>
+      <p class="hint">고른 곳을 일정 보관소에 담습니다. 바로트립이 고른 곳이니 영업시간·휴무·예약은 꼭 확인하세요.</p>
+      <ul id="spots-list" class="spots-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" data-act="cancel" class="quiet">취소</button>
+        <button value="save" id="spots-save" class="primary">보관소에 담기</button>
       </div>
     </form>
   </dialog>

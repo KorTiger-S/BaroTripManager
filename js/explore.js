@@ -7,6 +7,7 @@ import { destOf, destsOf, forMe, hasProfile, matchScore, profileOf, rankDests, S
 import { h } from './dom.js';
 import { CATS } from './expenses.js';
 import { readList } from './library.js';
+import { SPOTS } from './spots.js';
 import { formatNumber } from './money.js';
 import { pickOf, PICKS } from './picks.js';
 import {
@@ -115,6 +116,26 @@ function filterButtons() {
   ];
 }
 
+// 고른 여행지의 일정 보관소(바로트립이 고른 가 볼 곳). 이 장소들을 보관소에 넣어 새 여행을 만들 수 있다.
+function drawSpotBox(dest) {
+  $('spots-box').hidden = !dest;
+  if (!dest) return;
+  const spots = SPOTS[dest.key];
+  $('spots-title').textContent = `${dest.name} 일정 보관소`;
+  $('spots-note').textContent = `바로트립이 고른 ${dest.name}에서 가 볼 곳 ${spots.length}곳이에요. 새 여행을 만들면 일정 보관소에 담겨 있어 원하는 날에 옮기기만 하면 됩니다.`;
+  $('spots-cards').replaceChildren(...spots.map((s) => h('li', {},
+    h('b', {}, s.title),
+    h('span', { className: `kind kind-${s.kind}` }, KINDS[s.kind]),
+    h('small', {}, s.note),
+    h('a', { href: placeUrl({ place: s.place, coords: '' }), target: '_blank', rel: 'noopener' }, '지도에서 보기'))));
+  // 휴대폰에서 아래 공개 일정이 너무 밀리지 않게 처음에는 넷만 보인다.
+  $('spots-cards').classList.toggle('short', !view.sall);
+  $('spots-all').hidden = view.sall || spots.length <= 4;
+  $('spots-all').textContent = `${spots.length}곳 모두 보기`;
+  $('spots-all').onclick = () => { view.sall = true; drawSpotBox(dest); };
+  $('spots-new').onclick = () => app.openNewTrip({ title: `${dest.name} 여행`, country: dest.country, ideas: spots });
+}
+
 // 내 관심: 이 기기의 여행 목록과 좋아요·저장한 일정
 function profile() {
   const all = board?.list ?? [];
@@ -155,7 +176,7 @@ function drawDests() {
     h('a', {
       href: view.dest === d.key ? '#home' : `#d=${d.key}`, className: 'dest-tile',
       'aria-current': view.dest === d.key ? 'true' : 'false',
-      onclick: () => { if (view.dest !== d.key) requestAnimationFrame(() => $('pub-title').scrollIntoView({ behavior: 'smooth', block: 'start' })); },
+      onclick: () => { view.sall = false; if (view.dest !== d.key) requestAnimationFrame(() => $('pub-title').scrollIntoView({ behavior: 'smooth', block: 'start' })); },
     },
     h('img', { src: `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy' }),
     h('span', { className: 'dest-name' }, d.name, h('span', { className: 'flag', 'aria-hidden': 'true' }, flagOf(d.country))),
@@ -175,6 +196,7 @@ function drawHome() {
     : (a, b) => SORTS[view.sort].by(a, b, Date.now());
   const shown = filterBoard(all, view).sort(by);
   const dest = destOf(view.dest);
+  drawSpotBox(dest);
   $('pub-title').textContent = dest ? `${dest.name}에 다녀온 여행 일정` : '사람들이 공개한 여행 일정';
   $('dest-clear').hidden = !dest;
   // 나와 비슷한 일정: 내 것과 이미 저장한 것은 빼고
