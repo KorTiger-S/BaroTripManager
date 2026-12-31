@@ -1427,3 +1427,18 @@ noscript { display: block; padding: 24px var(--pad); }
 .credit-list { display: grid; gap: 8px; margin: 6px 0 10px; font-size: .875rem; }
 .credit-list li { overflow-wrap: anywhere; }
 .credit-list a { color: var(--link); }
+
+/* 일정 공유 창 */
+.share-dialog form { display: grid; gap: 4px; }
+.share-part { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.share-part:first-of-type { border-top: 0; padding-top: 4px; }
+.share-part h3 { display: flex; align-items: center; gap: 8px; font-size: 1.0625rem; }
+.share-part .hint { margin: 0; }
+.share-link { display: flex; gap: 8px; }
+.share-link input { flex: 1; min-width: 0; font-size: .875rem; text-overflow: ellipsis; background: var(--tint); }
+.share-link button { flex: none; }
+.share-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.share-qr { display: grid; justify-items: center; gap: 6px; margin: 4px 0 0; }
+.share-qr svg { width: 200px; height: 200px; background: #fff; border-radius: 12px; }
+.share-qr path { fill: #111; }
+.share-access .lock-state { margin: 0 0 8px; }

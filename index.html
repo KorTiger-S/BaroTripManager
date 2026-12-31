@@ -80,7 +80,7 @@
       <div class="sign-actions">
         <a href="#trips" id="to-list" class="round ico-list" title="여행 목록"><span class="sr">여행 목록</span></a>
         <button type="button" id="edit-trip" class="round ico-pen" title="여행 정보 수정"><span class="sr">여행 정보 수정</span></button>
-        <button type="button" id="share" class="round ico-share" title="일정 공유"><span class="sr">일정 공유</span></button>
+        <button type="button" id="share" class="round ico-share" title="일정 공유" aria-haspopup="dialog"><span class="sr">일정 공유</span></button>
         <button type="button" class="round account-btn login-only" aria-haspopup="menu" aria-expanded="false"></button>
       </div>
     </div>
@@ -541,6 +541,54 @@
     <button type="button" role="menuitem" id="account-menu-open" class="ico-user">내 계정</button>
     <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
   </div>
+
+  <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading">
+    <form method="dialog">
+      <h2 id="share-heading">일정 공유</h2>
+      <section class="share-part" aria-labelledby="share-invite-title">
+        <h3 id="share-invite-title" class="ico-send">일행 초대</h3>
+        <p id="share-invite-note" class="hint"></p>
+        <div class="share-link">
+          <input id="share-url" readonly aria-label="공유 링크" spellcheck="false">
+          <button type="button" id="share-copy" class="primary" autofocus>복사</button>
+        </div>
+        <div class="share-buttons">
+          <button type="button" id="share-send" class="quiet ico-share" hidden>다른 앱으로 보내기</button>
+          <button type="button" id="share-qr-toggle" class="quiet" aria-expanded="false" aria-controls="share-qr">QR 코드</button>
+          <button type="button" id="share-room" class="quiet ico-user" hidden>일행과 함께 고치기 시작</button>
+        </div>
+        <figure id="share-qr" class="share-qr" hidden>
+          <svg id="share-qr-svg" role="img" aria-label="공유 링크 QR 코드" xmlns="http://www.w3.org/2000/svg"></svg>
+          <figcaption class="hint">옆 사람이 휴대폰 카메라로 찍으면 바로 열립니다.</figcaption>
+        </figure>
+        <div id="share-access" class="share-access" hidden>
+          <p id="share-lock-state" class="lock-state"></p>
+          <div class="share-buttons">
+            <button type="button" id="share-lock" class="quiet" hidden></button>
+            <button type="button" id="share-members" class="link-btn"></button>
+          </div>
+        </div>
+      </section>
+      <section class="share-part" aria-labelledby="share-pub-title">
+        <h3 id="share-pub-title" class="ico-globe">여행 홈에 공개</h3>
+        <p id="share-pub-note" class="hint"></p>
+        <div class="share-buttons">
+          <button type="button" id="share-publish" class="quiet ico-send"></button>
+          <button type="button" id="share-pub-copy" class="quiet" hidden>공개 링크 복사</button>
+          <button type="button" id="share-pub-view" class="link-btn" hidden>공개 페이지 보기</button>
+        </div>
+      </section>
+      <section class="share-part" aria-labelledby="share-more-title">
+        <h3 id="share-more-title" class="ico-list">다른 방법</h3>
+        <div class="share-buttons">
+          <button type="button" id="share-text" class="quiet">일정표를 글로 복사</button>
+          <button type="button" id="share-file" class="quiet ico-down">파일로 저장</button>
+        </div>
+        <p class="hint">일정표 글은 날짜별 시간·제목·장소만 담겨 메신저에 붙여 넣기 좋습니다. 메모와 경비는 빠집니다.</p>
+      </section>
+      <div class="dialog-actions"><button type="button" data-act="cancel" class="primary">닫기</button></div>
+    </form>
+  </dialog>
 
   <dialog id="publish-dialog" aria-labelledby="publish-heading">
     <form method="dialog">

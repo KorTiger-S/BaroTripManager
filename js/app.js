@@ -24,7 +24,8 @@ import {
 } from './account.js';
 import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { CATS, digitsOf, settle } from './expenses.js';
-import { initExplore, openPublish, publishNote, renderHome, renderPub } from './explore.js';
+import { initExplore, openPublish, publishNote, publishedEntry, renderHome, renderPub } from './explore.js';
+import { qrPath, tripText } from './share.js';
 import { forgetMe } from './community.js';
 import { DESTS, destOf, destsOf } from './discover.js';
 import { SPOTS } from './spots.js';
@@ -1388,24 +1389,110 @@ $('todo-form').onsubmit = (event) => {
 
 /* ---------- 공유, 파일 ---------- */
 
-$('share').onclick = async () => {
-  const base = location.origin + location.pathname;
-  const url = room ? `${base}#r=${room.id}` : sameTrip(trip, normalizeTrip(SEED)) ? base : `${base}#t=${await encodeTrip(trip)}`;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try {
-      await navigator.share({ title: trip.title, url });
-      return;
-    } catch (error) {
-      if (error.name === 'AbortError') return;
-    }
-  }
+// 일정 공유 창: 초대 링크(복사, 보내기, QR, 잠금), 여행 홈 공개, 일정표 글과 파일
+const appBase = () => location.origin + location.pathname;
+async function copyText(text, done) {
   try {
-    await navigator.clipboard.writeText(url);
-    toast(room ? '초대 링크를 복사했습니다. 링크를 받은 사람은 누구나 보고 고칠 수 있습니다.' : '공유 링크를 복사했습니다.');
+    await navigator.clipboard.writeText(text);
+    toast(done);
   } catch {
-    toast('링크를 복사하지 못했습니다. 파일로 저장해서 보내 주세요.');
+    toast('복사하지 못했습니다. 글자를 길게 눌러 직접 복사해 주세요.');
+  }
+}
+let shareLink = '';
+async function openShare() {
+  shareLink = room ? `${appBase()}#r=${room.id}`
+    : sameTrip(trip, normalizeTrip(SEED)) ? appBase() : `${appBase()}#t=${await encodeTrip(trip)}`;
+  $('share-url').value = shareLink;
+  $('share-invite-title').textContent = room ? '일행 초대' : '일정 보내기';
+  $('share-send').hidden = !navigator.share;
+  // 사본 링크는 일정이 통째로 들어 있어 길면 QR 코드가 너무 촘촘해 카메라로 읽기 어렵다.
+  $('share-qr-toggle').hidden = shareLink.length > 300;
+  $('share-qr').hidden = true;
+  $('share-qr-toggle').setAttribute('aria-expanded', 'false');
+  $('share-qr-toggle').textContent = 'QR 코드';
+  $('share-room').hidden = Boolean(room) || !canSync;
+  renderShareAccess();
+  renderSharePublish();
+  openDialog('share-dialog', {}, {});
+}
+function renderShareAccess() {
+  $('share-access').hidden = !room;
+  if (!room) {
+    $('share-invite-note').textContent = '이 일정은 이 기기에만 저장되어 있습니다. 링크를 받은 사람의 기기에는 사본이 열리고, 서로 고친 내용은 주고받지 않습니다.';
+    return;
+  }
+  $('share-invite-note').textContent = access?.locked
+    ? '초대 링크를 받은 일행이 Google로 로그인하면 멤버가 되어 함께 보고 고칩니다.'
+    : '이 링크를 받은 사람은 누구나 로그인 없이 이 일정을 보고 함께 고칠 수 있습니다. 일행에게만 보내세요.';
+  $('share-lock-state').replaceChildren(...[...$('lock-state').childNodes].map((n) => n.cloneNode(true)));
+  for (const key of ['hidden', 'textContent', 'className']) $('share-lock')[key] = $('lock-toggle')[key];
+  const count = memberList().length;
+  $('share-members').textContent = count ? `함께하는 사람 ${count}명 보기` : '함께하는 사람 보기';
+}
+function renderSharePublish() {
+  const mine = publishedEntry(publishKey());
+  const counts = mine?.entry ? ` 지금 좋아요 ${mine.entry.likes}개, 저장 ${mine.entry.saves}개입니다.` : '';
+  $('share-pub-note').textContent = mine
+    ? `여행 홈에 공개 중입니다.${counts} 공개한 뒤에 고친 일정은 '공개 내용 고치기'로 다시 올려야 반영됩니다.`
+    : '공개하면 다른 여행자가 여행 홈에서 이 일정을 구경하고 자기 여행으로 가져갈 수 있습니다. 메모, 링크, 지출 내역, 함께하는 사람, 초대 링크는 공개되지 않습니다.';
+  $('share-publish').textContent = mine ? '공개 내용 고치기' : '일정 공개하기';
+  $('share-pub-copy').hidden = !mine;
+  $('share-pub-view').hidden = !mine;
+}
+const pubLink = () => `${appBase()}#p=${publishedEntry(publishKey())?.pid}`;
+
+$('share').onclick = openShare;
+$('share-copy').onclick = () => {
+  $('share-url').select();
+  copyText(shareLink, room ? '초대 링크를 복사했습니다. 일행에게만 보내 주세요.' : '공유 링크를 복사했습니다.');
+};
+$('share-url').onclick = () => $('share-url').select();
+$('share-send').onclick = async () => {
+  try {
+    await navigator.share({ title: trip.title, text: room ? `"${trip.title}" 일정을 같이 짜요.` : trip.title, url: shareLink });
+  } catch (error) {
+    if (error.name !== 'AbortError') toast('보내지 못했습니다. 링크를 복사해서 보내 주세요.');
   }
 };
+$('share-qr-toggle').onclick = () => {
+  const open = $('share-qr').hidden;
+  if (open) {
+    const { size, d } = qrPath(shareLink);
+    const svg = $('share-qr-svg');
+    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.replaceChildren(path);
+  }
+  $('share-qr').hidden = !open;
+  $('share-qr-toggle').setAttribute('aria-expanded', String(open));
+  $('share-qr-toggle').textContent = open ? 'QR 코드 접기' : 'QR 코드';
+};
+$('share-room').onclick = () => {
+  if (!confirm('지금 일정을 옮겨 일행과 함께 고치는 공유 일정을 새로 만들까요?\n\n이 기기의 일정은 그대로 남고, 새 공유 일정이 열립니다.')) return;
+  $('share-dialog').close();
+  startTrip(trip, '공유 일정을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
+};
+$('share-lock').onclick = () => toggleLock();
+$('share-members').onclick = () => {
+  $('share-dialog').close();
+  $('members').scrollIntoView({ block: 'start' });
+};
+$('share-publish').onclick = () => {
+  $('share-dialog').close();
+  $('publish-open').click();
+};
+$('share-pub-copy').onclick = () => copyText(pubLink(), '공개 링크를 복사했습니다. 누구에게 보내도 괜찮은 링크입니다.');
+$('share-pub-view').onclick = () => {
+  $('share-dialog').close();
+  location.hash = `#p=${publishedEntry(publishKey())?.pid}`;
+};
+$('share-text').onclick = () => {
+  const pub = publishedEntry(publishKey());
+  copyText(tripText(trip, pub ? pubLink() : ''), '일정표를 글로 복사했습니다. 메신저에 붙여 넣어 보내세요.');
+};
+$('share-file').onclick = () => $('export').click();
 
 $('export').onclick = () => {
   const href = URL.createObjectURL(new Blob([JSON.stringify(trip, null, 2)], { type: 'application/json' }));
@@ -1494,6 +1581,7 @@ function openTheme() {
 function publishKey() { return room?.id ?? 'local'; }
 function renderPublishState() {
   $('publish-state').textContent = publishNote(publishKey());
+  if ($('share-dialog').open) renderSharePublish();
   if (page() === 'home') renderHome();
 }
 $('publish-open').onclick = () => openPublish({ trip, key: publishKey(), cover: coverPhoto(publishKey()) });
@@ -1819,9 +1907,11 @@ function renderMembers() {
   $('unblock').hidden = !mine || !blocked;
   $('unblock').textContent = `내보낸 사람 ${blocked}명 다시 받기`;
   $('members-login').hidden = !canLogin || Boolean(me);
+  if ($('share-dialog').open) renderShareAccess();
 }
 
-$('lock-toggle').onclick = async () => {
+$('lock-toggle').onclick = () => toggleLock();
+async function toggleLock() {
   if (!room) return;
   if (access?.locked) {
     if (!confirm('잠금을 풀까요? 링크 공개로 바뀌어 초대 링크를 가진 사람은 로그인하지 않아도 보고 고칠 수 있게 됩니다.')) return;
@@ -1832,7 +1922,7 @@ $('lock-toggle').onclick = async () => {
   const claim = access?.owner ? '' : '\n\n잠그면 내가 이 여행의 주인이 되어 멤버의 권한을 정할 수 있습니다.';
   if (!confirm(`멤버 전용으로 잠글까요?${claim}\n\n로그인한 멤버만 볼 수 있게 됩니다. 일행은 초대 링크를 열고 Google로 로그인하면 멤버가 됩니다.${notJoined ? '\n\n아직 다른 멤버가 없습니다. 일행이 로그인하지 않았다면 잠근 뒤에는 로그인해야 볼 수 있습니다.' : ''}\n\n카카오톡 안에서는 구글 로그인이 막혀 있어 일행이 다른 브라우저로 열어야 합니다.`)) return;
   toast(await room.lock() ? '멤버 전용으로 잠갔습니다.' : '잠그지 못했습니다. 인터넷 연결을 확인해 주세요.');
-};
+}
 $('unblock').onclick = async () => {
   const ids = Object.keys(access?.blocked ?? {});
   const results = await Promise.all(ids.map((uid) => room?.unblock(uid)));

@@ -503,3 +503,8 @@ export function openPublish({ trip, key, cover }) {
 
 // 여행 관리의 '일정 공개하기' 단추 아래 작은 글씨
 export const publishNote = (key) => (publishedPid(key) ? '공개 중' : '');
+// 이 기기에서 공개한 일정의 번호와, 여행 홈 목록을 받아 두었으면 그 카드(좋아요·저장 수)
+export function publishedEntry(key) {
+  const pid = publishedPid(key);
+  return pid ? { pid, entry: board?.list.find((e) => e.pid === pid) ?? null } : null;
+}
