@@ -430,7 +430,6 @@ function renderTodos() {
 // 일정 보관소: 여행 전체의 후보를 한 목록으로 보인다. 항목은 데이터상 어느 하루에 붙어 있지만 화면에는 날짜 없이 보인다.
 function renderIdeas() {
   const ideas = trip.days.flatMap((d) => d.items.filter(isIdea));
-  renderSpotsButton();
   $('idea-count').textContent = ideas.length ? String(ideas.length) : '';
   $('idea-empty').hidden = ideas.length > 0;
   $('idea-drag-hint').hidden = !ideas.length;
@@ -461,57 +460,70 @@ for (const box of document.querySelectorAll('details[id]')) {
 }
 $('idea-add').onclick = () => openItem(null, { kind: 'idea' });
 
-/* ---------- 여행지 추천 장소 ---------- */
+/* ---------- 추천 관광지 불러오기 ---------- */
+// 바로트립이 여행지마다 준비한 가 볼 곳(js/spots.js)을 목록으로 보고 골라 일정 보관소에 담는다.
 
-// 이 여행의 여행지: 이름·날씨 장소·일정에 나오는 여행지를 먼저, 그다음 같은 나라의 여행지
-function spotChoices() {
+// 고를 여행지: 이 여행(이름·날씨 장소·일정에 나오는 곳), 같은 나라, 다른 여행지 순
+function spotGroups() {
   const code = countryOf(trip).code;
   const mine = destsOf({
     country: code, city: trip.spot?.name ?? '', title: trip.title,
     summary: trip.days.flatMap((d) => d.items.map((i) => `${i.title} ${i.place}`)),
   });
-  return [...mine, ...DESTS.filter((d) => d.country === code && !mine.includes(d.key)).map((d) => d.key)];
-}
-function renderSpotsButton() {
-  const choices = spotChoices();
-  $('idea-spots').hidden = !choices.length;
-  if (choices.length) $('idea-spots').textContent = `${destOf(choices[0]).name} 추천 장소`;
+  const same = DESTS.filter((d) => d.country === code && !mine.includes(d.key)).map((d) => d.key);
+  const rest = DESTS.filter((d) => d.country !== code).map((d) => d.key);
+  return [['이 여행', mine], [`${countryOf(trip).name.replace(/\(.*\)/, '')}의 다른 여행지`, same], ['다른 나라 여행지', rest]]
+    .filter(([, keys]) => keys.length);
 }
 function drawSpots(key) {
   const have = new Set(trip.days.flatMap((d) => d.items.map((i) => i.title)));
-  $('spots-heading').textContent = `${destOf(key).name} 추천 장소`;
   $('spots-list').replaceChildren(...SPOTS[key].map((s, i) => h('li', {},
     h('label', {},
-      h('input', { type: 'checkbox', name: 'spot', value: String(i), checked: true, disabled: have.has(s.title) }),
+      h('input', { type: 'checkbox', name: 'spot', value: String(i), checked: !have.has(s.title), disabled: have.has(s.title) }),
       h('span', { className: 'spot-text' },
-        h('b', {}, s.title, have.has(s.title) ? h('span', { className: 'spot-have' }, ' 담음') : null),
+        h('b', {}, s.title, have.has(s.title) ? h('span', { className: 'spot-have' }, ' 이미 있음') : null),
         h('small', {}, s.note)),
       h('span', { className: `kind kind-${s.kind}` }, KINDS[s.kind])))));
-  const count = () => $('spots-list').querySelectorAll('input:checked:not(:disabled)').length;
-  const label = () => { const n = count(); $('spots-save').textContent = n ? `보관소에 ${n}곳 담기` : '고른 곳이 없습니다'; $('spots-save').disabled = !n; };
+  const boxes = () => [...$('spots-list').querySelectorAll('input:not(:disabled)')];
+  const label = () => {
+    const n = boxes().filter((b) => b.checked).length;
+    $('spots-save').textContent = n ? `${n}곳 불러오기` : '고른 곳이 없습니다';
+    $('spots-save').disabled = !n;
+    const all = boxes().length > 0 && n === boxes().length;
+    $('spots-toggle').textContent = all ? '모두 빼기' : '모두 고르기';
+    $('spots-toggle').hidden = !boxes().length;
+  };
+  $('spots-toggle').onclick = () => {
+    const on = boxes().some((b) => !b.checked);
+    for (const b of boxes()) b.checked = on;
+    label();
+  };
   $('spots-list').onchange = label;
   label();
 }
-$('idea-spots').onclick = () => {
-  const choices = spotChoices();
-  if (!choices.length) return;
-  $('spots-dest').replaceChildren(...choices.map((k) => h('option', { value: k }, destOf(k).name)));
-  $('spots-dest-row').hidden = choices.length < 2;
+// key를 주면 그 여행지를 먼저 보인다(여행 홈에서 여행지를 골라 새 여행을 만든 뒤).
+function openSpots(key = null) {
+  const groups = spotGroups();
+  const first = key && SPOTS[key] ? key : groups[0][1][0];
+  $('spots-dest').replaceChildren(...groups.map(([label, keys]) => h('optgroup', { label },
+    ...keys.map((k) => h('option', { value: k }, `${destOf(k).name} (${SPOTS[k].length}곳)`)))));
+  $('spots-dest').value = first;
   $('spots-dest').onchange = () => drawSpots($('spots-dest').value);
-  drawSpots(choices[0]);
+  drawSpots(first);
   openDialog('spots-dialog', {}, {
     onSave() {
-      const key = $('spots-dest').value;
-      const picked = [...$('spots-list').querySelectorAll('input:checked:not(:disabled)')].map((b) => SPOTS[key][Number(b.value)]);
+      const at = $('spots-dest').value;
+      const picked = [...$('spots-list').querySelectorAll('input:checked:not(:disabled)')].map((b) => SPOTS[at][Number(b.value)]);
       if (!picked.length) return;
       const items = picked.map((s) => normalizeItem({ title: s.title, kind: 'idea', place: s.place, note: s.note }));
       rememberKinds(Object.fromEntries(items.map((it, i) => [it.id, picked[i].kind])));
       change((t) => { t.days[0].items.push(...items); },
-        { message: `${destOf(key).name} 추천 장소 ${items.length}곳을 일정 보관소에 담았습니다.`, undo: true });
+        { message: `${destOf(at).name} 추천 관광지 ${items.length}곳을 일정 보관소에 불러왔습니다.`, undo: true });
       $('idea-box').open = true;
     },
   });
-};
+}
+$('idea-spots').onclick = () => openSpots();
 
 /* 보관소 끌어다 놓기(마우스가 있는 PC). 일정 카드에 놓으면 그 자리에, 날짜 탭에 놓으면 그날 맨 끝에 넣는다.
    놓을 때는 시간을 알 수 없으므로 '시간 미정'으로 넣고, 바로 앞 항목 뒤에 붙어 있게 한다. */
@@ -2227,7 +2239,7 @@ document.addEventListener('click', (event) => {
 
 // 새 여행 만들기 창. 여행 홈의 여행지에서 열면 이름·나라를 채우고, 고른 추천 장소를 일정 보관소에 넣어 만든다.
 $('new-trip').onclick = () => openNewTrip();
-function openNewTrip({ title: name = '', country: where = 'JP', ideas = [] } = {}) {
+function openNewTrip({ title: name = '', country: where = 'JP', dest = null } = {}) {
   if (account()) warmUp();
   const form = $('new-trip-dialog').querySelector('form');
   // 여행 이름에 도시나 나라 이름이 있으면 나라를 미리 고른다. 직접 고르면 그 뒤로는 따라가지 않는다.
@@ -2239,19 +2251,16 @@ function openNewTrip({ title: name = '', country: where = 'JP', ideas = [] } = {
   };
   openDialog('new-trip-dialog', { title: name, start: addDays(nowIn(zone()).date, 30), count: 3, country: where }, {
     onSave({ title, start, count, country }) {
-      const days = resizeDays([], Number(count));
-      const items = ideas.map((s) => normalizeItem({ title: s.title, kind: 'idea', place: s.place, note: s.note }));
-      if (days.length) days[0].items.push(...items);
-      rememberKinds(Object.fromEntries(items.map((it, i) => [it.id, ideas[i].kind])));
-      startTrip({ title, start, country, days, todos: [] }, items.length
-        ? `새 여행을 만들고 추천 장소 ${items.length}곳을 일정 보관소에 담았습니다.`
-        : '새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.');
+      startTrip({ title, start, country, days: resizeDays([], Number(count)), todos: [] },
+        '새 여행을 만들었습니다. 일정 공유를 눌러 일행에게 초대 링크를 보내세요.',
+        // 여행 홈의 여행지에서 만들었으면 그곳의 추천 관광지 목록을 바로 열어 고르게 한다.
+        dest ? () => openSpots(dest) : null);
     },
   });
 }
 
 // 새 공유 일정을 만들어 연다(새 여행 만들기, 공개 일정 가져오기).
-function startTrip(raw, message) {
+function startTrip(raw, message, then = null) {
   let fresh;
   try {
     fresh = normalizeTrip(raw);
@@ -2267,7 +2276,7 @@ function startTrip(raw, message) {
   creating = { id, made };
   remember(summary(id, fresh));
   location.hash = `#r=${id}`;
-  made.then(() => toast(message), () => {});
+  made.then(() => { toast(message); if (room?.id === id) then?.(); }, () => {});
 }
 
 function openLink() {

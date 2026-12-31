@@ -128,7 +128,7 @@
       <ul id="spots-cards" class="spot-cards"></ul>
       <div class="spots-actions">
         <button type="button" id="spots-all" class="quiet"></button>
-        <button type="button" id="spots-new" class="primary ico-plus">이 장소들로 새 여행 만들기</button>
+        <button type="button" id="spots-new" class="primary ico-plus">이 여행지로 새 여행 만들기</button>
       </div>
     </section>
     <section id="forme-box" class="home-section" aria-labelledby="forme-title" hidden>
@@ -281,10 +281,10 @@
         <summary><h2 id="ideas-title" class="card-title ico-idea">일정 보관소</h2><span id="idea-count" class="count-chip"></span><span class="fold"></span></summary>
         <p id="idea-drag-hint" class="hint drag-hint">끌어서 일정의 원하는 자리나 날짜 탭에 놓으면 바로 들어갑니다.</p>
         <ul id="idea-list" class="idea-list"></ul>
-        <p id="idea-empty" class="hint">가 보고 싶은 곳, 먹고 싶은 것을 날짜 없이 모아 두세요. 마음이 정해지면 '일정에 넣기'로 원하는 날에 옮깁니다. 정해 둔 일정도 '보관소로'를 누르거나 여기로 끌어다 놓으면 옮겨집니다.</p>
+        <p id="idea-empty" class="hint">가 보고 싶은 곳, 먹고 싶은 것을 날짜 없이 모아 두세요. <b>추천 관광지 불러오기</b>로 바로트립이 골라 둔 곳을 불러올 수도 있습니다. 마음이 정해지면 '일정에 넣기'로 원하는 날에 옮깁니다. 정해 둔 일정도 '보관소로'를 누르거나 여기로 끌어다 놓으면 옮겨집니다.</p>
         <div class="idea-buttons">
           <button type="button" id="idea-add" class="quiet idea-add">보관소에 추가</button>
-          <button type="button" id="idea-spots" class="quiet idea-add ico-idea" aria-haspopup="dialog" hidden>추천 장소</button>
+          <button type="button" id="idea-spots" class="quiet idea-add ico-idea" aria-haspopup="dialog">추천 관광지 불러오기</button>
         </div>
       </details>
     </section>
@@ -572,9 +572,10 @@
 
   <dialog id="spots-dialog" aria-labelledby="spots-heading">
     <form method="dialog">
-      <h2 id="spots-heading">추천 장소</h2>
+      <h2 id="spots-heading">추천 관광지 불러오기</h2>
       <label id="spots-dest-row">여행지<select id="spots-dest"></select></label>
-      <p class="hint">고른 곳을 일정 보관소에 담습니다. 바로트립이 고른 곳이니 영업시간·휴무·예약은 꼭 확인하세요.</p>
+      <p class="hint">바로트립이 여행지마다 골라 둔 가 볼 곳과 먹어 볼 것입니다. 목록을 보고 원하는 곳만 골라 일정 보관소로 불러오세요. 영업시간·휴무·예약은 꼭 확인하세요.</p>
+      <div class="spots-tools"><button type="button" id="spots-toggle" class="text-btn">모두 빼기</button></div>
       <ul id="spots-list" class="spots-list"></ul>
       <div class="dialog-actions">
         <button type="button" data-act="cancel" class="quiet">취소</button>

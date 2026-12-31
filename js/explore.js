@@ -122,7 +122,7 @@ function drawSpotBox(dest) {
   if (!dest) return;
   const spots = SPOTS[dest.key];
   $('spots-title').textContent = `${dest.name} 일정 보관소`;
-  $('spots-note').textContent = `바로트립이 고른 ${dest.name}에서 가 볼 곳 ${spots.length}곳이에요. 새 여행을 만들면 일정 보관소에 담겨 있어 원하는 날에 옮기기만 하면 됩니다.`;
+  $('spots-note').textContent = `바로트립이 고른 ${dest.name}에서 가 볼 곳 ${spots.length}곳이에요. 내 여행의 일정 보관소에서 '추천 관광지 불러오기'를 누르면 이 목록을 보고 골라 담을 수 있어요.`;
   $('spots-cards').replaceChildren(...spots.map((s) => h('li', {},
     h('b', {}, s.title),
     h('span', { className: `kind kind-${s.kind}` }, KINDS[s.kind]),
@@ -133,7 +133,7 @@ function drawSpotBox(dest) {
   $('spots-all').hidden = view.sall || spots.length <= 4;
   $('spots-all').textContent = `${spots.length}곳 모두 보기`;
   $('spots-all').onclick = () => { view.sall = true; drawSpotBox(dest); };
-  $('spots-new').onclick = () => app.openNewTrip({ title: `${dest.name} 여행`, country: dest.country, ideas: spots });
+  $('spots-new').onclick = () => app.openNewTrip({ title: `${dest.name} 여행`, country: dest.country, dest: dest.key });
 }
 
 // 내 관심: 이 기기의 여행 목록과 좋아요·저장한 일정

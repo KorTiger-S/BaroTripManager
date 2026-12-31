@@ -1401,7 +1401,8 @@ noscript { display: block; padding: 24px var(--pad); }
 /* 여행지별 일정 보관소(추천 장소) */
 .idea-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .idea-buttons [hidden] { display: none; }
-#spots-dest-row[hidden] { display: none; }
+#spots-dest-row[hidden], #spots-toggle[hidden] { display: none; }
+.spots-tools { display: flex; justify-content: flex-end; margin-bottom: 4px; }
 .spots-list { display: grid; gap: 6px; margin: 4px 0 8px; }
 .spots-list label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; background: var(--tint); border-radius: 14px; font-weight: 400; }
 .spots-list input { width: 20px; height: 20px; margin: 0; }
