@@ -1273,8 +1273,6 @@ noscript { display: block; padding: 24px var(--pad); }
 .home-search input { width: min(520px, 100%); min-height: 48px; padding: 0 20px 0 46px; background: rgb(255 255 255 / .96) url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%235d6b80%22 stroke-width=%222.2%22 stroke-linecap=%22round%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%227%22/%3E%3Cpath d=%22m20 20-3.5-3.5%22/%3E%3C/svg%3E") 16px center / 20px no-repeat; color: #1b2433; border: 0; border-radius: 999px; box-shadow: 0 4px 14px rgb(10 40 100 / .14); font-size: 1rem; }
 .home-search input::placeholder { color: #6b7686; }
 .home-filters { margin-top: 14px; flex-wrap: nowrap; padding-bottom: 2px; }
-/* 오른쪽 끝을 흐리게 해 옆으로 더 있다는 것을 보인다 */
-.home-filters, .dest-row { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .list-hero.slim { min-height: clamp(150px, 17vw, 200px); padding-top: 72px; }
 .home-filters button { flex: none; }
 .home-filters button { min-width: 0; }
@@ -1382,6 +1380,22 @@ noscript { display: block; padding: 24px var(--pad); }
 /* 가로로 넘기는 줄 */
 .scroll-x { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar { display: none; }
+/* 넘길 것이 남은 쪽 끝을 흐리게 */
+.scroll-x[data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.scroll-x[data-more="left"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); mask-image: linear-gradient(to right, transparent, #000 48px); }
+.scroll-x[data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.scroll-x.dragging { cursor: grabbing; user-select: none; scroll-behavior: auto; }
+.scroll-x.dragging * { pointer-events: none; }
+/* ◀ ▶ 단추: 마우스로 쓰는 화면에서만(터치 화면은 손가락으로 밀면 된다) */
+.scroller { position: relative; }
+.scroll-btn { position: absolute; z-index: 3; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 50%; box-shadow: 0 2px 8px rgb(0 20 60 / .14); }
+.scroll-btn::before { width: 18px; height: 18px; --ico-color: var(--ink); }
+.scroll-btn:hover { background: var(--tint); }
+.scroll-btn.prev { left: -4px; }
+.scroll-btn.next { right: -4px; }
+.scroll-btn[hidden] { display: none; }
+.scroller:has(> .dest-row) .scroll-btn { top: 41px; }
+@media (hover: none), (pointer: coarse) { .scroll-btn { display: none; } }
 
 /* 작은 두 칸 고르기(여행지 기준, 순위 기간) */
 .seg { display: inline-flex; margin-left: auto; padding: 3px; background: var(--tint); border-radius: 999px; }

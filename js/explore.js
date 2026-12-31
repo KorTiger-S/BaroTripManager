@@ -4,7 +4,7 @@ import { account } from './account.js';
 import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
 import { countryOf, coverOf, flagOf } from './country.js';
 import { destOf, destsOf, forMe, hasProfile, profileOf, rankDests, similarTo } from './discover.js';
-import { h } from './dom.js';
+import { h, scroller } from './dom.js';
 import { CATS } from './expenses.js';
 import { readList } from './library.js';
 import { SPOTS } from './spots.js';
@@ -67,7 +67,7 @@ export function initExplore(deps) {
   $('home-query').oninput = () => { view.query = $('home-query').value.trim(); view.shown = PAGE; drawHome(); };
   $('pub-more').onclick = () => { view.shown += PAGE; drawHome(); };
   $('home-new').onclick = () => $('new-trip').click();
-  for (const el of document.querySelectorAll('#home .scroll-x')) wheelScroll(el);
+  for (const el of document.querySelectorAll('#home .scroll-x')) scroller(el);
   $('publish-themes').replaceChildren(...Object.entries(THEMES).map(([k, name]) => h('label', {},
     h('input', { type: 'checkbox', name: 'themes', value: k }), name)));
 }
@@ -145,17 +145,6 @@ function profile() {
   const all = board?.list ?? [];
   const marked = marks ? all.filter((e) => marks.liked.has(e.pid) || marks.saved.has(e.pid)) : [];
   return profileOf({ trips: readList(), marked });
-}
-
-// 가로로 넘기는 줄은 마우스 휠로도 넘어가게 한다(PC에서 가로 스크롤 막대를 잡지 않아도 되게).
-function wheelScroll(el) {
-  el.addEventListener('wheel', (event) => {
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || el.scrollWidth <= el.clientWidth) return;
-    const end = event.deltaY > 0 ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 : el.scrollLeft <= 0;
-    if (end) return; // 끝까지 갔으면 페이지가 내려가게 둔다
-    event.preventDefault();
-    el.scrollLeft += event.deltaY;
-  }, { passive: false });
 }
 
 // 작은 두세 칸짜리 고르기(여행지 기준, 순위 기간)
