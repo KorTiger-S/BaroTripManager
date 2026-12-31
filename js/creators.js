@@ -2,7 +2,17 @@
 // 닉네임은 겹칠 수 없다. 대소문자만 다른 것도 같은 닉네임으로 보며(nicks/소문자), 서버 규칙이 한 번 더 지킨다.
 
 export const MAX_BIO = 150;
-export const BEARS = 6; // 기본 곰 캐릭터 배경색 수(css/style.css의 .bear-0 ~ .bear-5)
+// 사진 대신 고르는 기본 곰 캐릭터(icons/bears/0~6.webp, 배경색은 css/style.css의 .bear-0 ~ .bear-6).
+// 서버 규칙은 0~15를 받으므로 캐릭터를 더 그려 넣어도 규칙은 그대로 둔다.
+export const BEAR_NAMES = ['신나게 걷는 곰', '만세 하는 곰', '지도 보는 곰', '커피 마시는 곰', '사진 찍는 곰', '비행기 탄 곰', '푹 쉬는 곰'];
+export const BEARS = BEAR_NAMES.length;
+export const bearSrc = (i) => `icons/bears/${Number.isInteger(i) && i >= 0 && i < BEARS ? i : 0}.webp`;
+// 프로필이 없는 작성자도 사람마다 같은 곰이 나오게 계정 번호로 고른다.
+export function defaultBear(uid = '') {
+  let n = 0;
+  for (const ch of String(uid)) n = (n * 31 + ch.codePointAt(0)) >>> 0;
+  return n % BEARS;
+}
 const NICK = /^[0-9A-Za-z_가-힣]{2,20}$/;
 const RESERVED = /^(barotrip|admin|바로트립|운영자|관리자)/;
 

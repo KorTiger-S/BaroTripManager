@@ -486,7 +486,7 @@
             ".validate": "newData.isString() && newData.val().length <= 150"
           },
           "bear": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 == 0"
           },
           "photo": {
             ".validate": "newData.isBoolean()"

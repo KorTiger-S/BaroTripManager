@@ -3,7 +3,7 @@
 import { account } from './account.js';
 import { loadCreatorPhoto, loadCreators, loadFollows, nickOwner, saveProfile, setFollow } from './community.js';
 import { shrinkAvatar } from './covers.js';
-import { BEARS, LINKS, MAX_BIO, nickKey, nickProblem, normalizeLink } from './creators.js';
+import { BEARS, BEAR_NAMES, LINKS, MAX_BIO, bearSrc, defaultBear, nickKey, nickProblem, normalizeLink } from './creators.js';
 import { h } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,19 +40,23 @@ export async function refreshCreators(force = false) {
 
 /* ---------- 얼굴 ---------- */
 
-// 사진을 올렸으면 사진, 아니면 고른 색의 곰. 사진은 처음 볼 때 한 번 받아 둔다.
+// 사진을 올렸으면 사진, 아니면 고른 곰 캐릭터. 사진은 처음 볼 때 한 번 받아 둔다.
 // photo: 주지 않으면 그 사람의 사진, null이면 곰, 문자열이면 그 사진(프로필 창의 미리 보기)
 export function avatar(uid, { size = 40, bear = null, photo } = {}) {
   const c = creators.get(uid);
-  const pick = bear ?? c?.bear ?? 0;
+  const pick = bear ?? c?.bear ?? defaultBear(uid);
   const own = photo === undefined && c?.photo;
   const cached = typeof photos.get(uid) === 'string' ? photos.get(uid) : null;
   const img = h('img', {
     className: `avatar creator-face bear-${pick}`, alt: '', width: size, height: size, loading: 'lazy',
-    src: photo || (own && cached) || 'icons/bear.png',
+    src: photo || (own && cached) || bearSrc(pick),
   });
-  // 곰 그림은 둘레에 빈 곳이 없어 동그라미에 귀가 잘리므로 크기의 12%만큼 띄운다. 사진이 오면 없앤다.
-  const pad = () => { img.style.padding = img.src.endsWith('icons/bear.png') ? `${Math.round(size * 0.12)}px` : '0'; img.style.objectFit = img.src.endsWith('icons/bear.png') ? 'contain' : 'cover'; };
+  // 곰 그림은 네모 안을 거의 채워 동그라미에 귀·발이 잘리므로 크기의 10%만큼 띄운다. 사진이 오면 없앤다.
+  const pad = () => {
+    const isBear = img.src.includes('icons/bears/');
+    img.style.padding = isBear ? `${Math.round(size * 0.1)}px` : '0';
+    img.style.objectFit = isBear ? 'contain' : 'cover';
+  };
   pad();
   img.addEventListener('load', pad);
   if (own) img.dataset.face = uid;
@@ -134,17 +138,17 @@ export function openProfile({ first = false, then = null } = {}) {
   $('profile-links').replaceChildren(...Object.entries(LINKS).map(([k, l]) => h('label', {}, l.name,
     h('input', { name: `link-${k}`, type: 'text', inputMode: 'url', autocomplete: 'off', placeholder: l.hint, value: before?.links[k] ?? '' }))));
   $('profile-bears').replaceChildren(...Array.from({ length: BEARS }, (_, i) => h('button', {
-    type: 'button', className: `bear-pick bear-${i}`, 'aria-label': `곰 ${i + 1}번 색`, 'aria-pressed': String(i === bear),
-    onclick: () => { bear = i; drawFace(); },
-  }, h('img', { src: 'icons/bear.png', alt: '', width: 34, height: 35 }))));
+    type: 'button', className: `bear-pick bear-${i}`, 'aria-label': BEAR_NAMES[i], title: BEAR_NAMES[i], 'aria-pressed': String(i === bear),
+    // 곰을 누르면 그 곰이 프로필 사진이 된다(올린 사진은 저장할 때 지운다)
+    onclick: () => { bear = i; if (hasPhoto()) photo = null; drawFace(); },
+  }, h('img', { src: bearSrc(i), alt: '', width: 44, height: 44 }))));
   const hasPhoto = () => (photo === undefined ? Boolean(before?.photo) : Boolean(photo));
   function drawFace() {
     // 그대로면 저장된 사진(받는 중이면 받은 뒤 바뀐다), 지웠으면 곰, 새로 골랐으면 그 사진
     $('profile-face').replaceChildren(avatar(me.uid, { size: 88, bear, ...(photo === undefined ? {} : { photo }) }));
     $('profile-photo-remove').hidden = !hasPhoto();
     $('profile-photo-pick').textContent = hasPhoto() ? '사진 바꾸기' : '사진 올리기';
-    for (const b of $('profile-bears').children) b.setAttribute('aria-pressed', String(b.classList.contains(`bear-${bear}`)));
-    $('profile-bears').classList.toggle('dim', hasPhoto());
+    for (const b of $('profile-bears').children) b.setAttribute('aria-pressed', String(!hasPhoto() && b.classList.contains(`bear-${bear}`)));
   }
   $('profile-photo-pick').onclick = () => { $('profile-file').value = ''; $('profile-file').click(); };
   $('profile-file').onchange = async () => {

@@ -568,10 +568,11 @@
             <button type="button" id="profile-photo-pick" class="quiet">사진 올리기</button>
             <button type="button" id="profile-photo-remove" class="text-btn" hidden>사진 지우기</button>
           </div>
-          <div id="profile-bears" class="profile-bears" role="group" aria-label="사진이 없을 때 쓸 곰 색"></div>
+          <p class="hint">내 사진을 올리거나, 아래 곰 캐릭터 중 하나를 골라 주세요.</p>
         </div>
         <input type="file" id="profile-file" accept="image/*" hidden>
       </div>
+      <div id="profile-bears" class="profile-bears" role="group" aria-label="기본 곰 캐릭터"></div>
       <label>닉네임<input name="nick" maxlength="20" autocomplete="off" spellcheck="false" placeholder="예: 여행하는곰" required></label>
       <p id="profile-nick-state" class="nick-state" aria-live="polite"></p>
       <label>한 줄 소개 (선택)<textarea name="bio" rows="2" maxlength="150" placeholder="예: 아이와 함께 동남아 휴양지를 다녀요"></textarea></label>

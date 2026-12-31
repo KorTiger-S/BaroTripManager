@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorName, feedOf, nickKey, nickProblem, normalizeCreators, normalizeLink, rankCreators, statsOf } from '../js/creators.js';
+import { BEARS, authorName, bearSrc, defaultBear, feedOf, nickKey, nickProblem, normalizeCreators, normalizeLink, rankCreators, statsOf } from '../js/creators.js';
 
 test('닉네임 검사', () => {
   assert.equal(nickProblem('여행곰'), '');
@@ -65,4 +65,20 @@ test('팔로우 소식과 작성자 이름', () => {
   assert.deepEqual(feedOf(list, new Set(['a', 'b'])).map((e) => e.pid), ['3', '2', '1']);
   assert.equal(authorName(list[0], creators), '여행곰');
   assert.equal(authorName(list[3], creators), '프로필없음');
+});
+
+test('기본 곰 캐릭터', async () => {
+  const { readFile } = await import('node:fs/promises');
+  assert.equal(BEARS, 7);
+  assert.equal(bearSrc(6), 'icons/bears/6.webp');
+  assert.equal(bearSrc(9), 'icons/bears/0.webp');
+  assert.equal(bearSrc(undefined), 'icons/bears/0.webp');
+  assert.equal(defaultBear('alice'), defaultBear('alice'));
+  const seen = new Set(Array.from({ length: 60 }, (_, i) => defaultBear(`u${i}`)));
+  assert.ok([...seen].every((n) => Number.isInteger(n) && n >= 0 && n < BEARS));
+  assert.ok(seen.size > 3);
+  for (let i = 0; i < BEARS; i += 1) {
+    const file = await readFile(new URL(`../${bearSrc(i)}`, import.meta.url));
+    assert.equal(file.subarray(8, 12).toString(), 'WEBP');
+  }
 });
