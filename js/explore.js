@@ -1,4 +1,4 @@
-// 여행 홈(#home)과 공개 일정 자세히 보기(#p=번호), 일정 공개하기 창.
+// 여행 홈(#home)과 공개 일정 자세히 보기(#p=번호), 여행자 페이지(#u=uid), 일정 공개하기 창.
 // 앱의 다른 부분(알림, 대화상자, 로그인 창, 새 여행 만들기)은 initExplore로 받아 쓴다.
 import { account } from './account.js';
 import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
@@ -11,6 +11,8 @@ import { SPOTS } from './spots.js';
 import { photoFor, photoOf } from './photos.js';
 import { formatNumber } from './money.js';
 import { pickOf, PICKS } from './picks.js';
+import { authorName, feedOf, LINKS, rankCreators, statsOf } from './creators.js';
+import { avatar, creatorOf, creatorsNow, following, myProfile, openProfile, refreshCreators, toggleFollow } from './profile.js';
 import {
   costOf, filterBoard, fromPublic, isPid, MAX_NICK, newPid, nightsText, SORTS, THEMES, toPublic,
 } from './publish.js';
@@ -18,12 +20,11 @@ import { KINDS, addDays, directionsUrl, placeUrl, routeStops } from './trip.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLISHED = 'baro-trip:published'; // 이 기기의 여행 → 공개 번호(초대 링크 번호는 이 기기에만 둔다)
-const NICK = 'baro-trip:nick';
 const PAGE = 6;
 const FRESH_MS = 60000;
 
 let app = null;
-const view = { where: 'all', theme: '', dest: '', dmode: 'hot', dall: false, sort: 'hot', query: '', shown: PAGE };
+const view = { where: 'all', theme: '', dest: '', dmode: 'hot', dall: false, sort: 'hot', query: '', shown: PAGE, rank: 'recent' };
 const DEST_PAGE = 10;
 let board = null; // { list, offline, at }
 let marks = null; // { liked: Set, saved: Set, uid }
@@ -75,6 +76,7 @@ export function initExplore(deps) {
 /* ---------- 여행 홈 ---------- */
 
 async function refresh(force = false) {
+  const people = refreshCreators(force);
   if (force || !board || Date.now() - board.at >= FRESH_MS) {
     try {
       board = { ...(await loadBoard()), at: Date.now() };
@@ -82,6 +84,7 @@ async function refresh(force = false) {
       board = board ?? { list: [], offline: true, failed: true, at: 0 };
     }
   }
+  await people;
   const me = account();
   if (me && marks?.uid !== me.uid) {
     try { marks = { ...(await loadMarks()), uid: me.uid }; } catch { marks = null; }
@@ -224,6 +227,34 @@ function drawHome() {
   const mine = me ? all.filter((e) => e.uid === me.uid) : [];
   $('mine-box').hidden = !mine.length;
   $('mine-cards').replaceChildren(...mine.map((e) => pubCard(e)));
+  drawPeople(all, dest);
+}
+
+// 팔로우 소식과 인기 여행자. 여행지를 고른 동안에는 숨긴다.
+function drawPeople(all, dest) {
+  const feed = dest || !account() ? [] : feedOf(all, following()).slice(0, 6);
+  $('feed-box').hidden = !feed.length;
+  $('feed-cards').replaceChildren(...feed.map((e) => pubCard(e)));
+  const creators = creatorsNow();
+  let ranked = rankCreators(all, creators, { recent: view.rank === 'recent' });
+  // 이번 달에 공개한 사람이 없으면 전체로 보인다.
+  const fallback = view.rank === 'recent' && !ranked.length;
+  if (fallback) ranked = rankCreators(all, creators);
+  $('creators-box').hidden = Boolean(dest) || !ranked.length;
+  $('rank-modes').replaceChildren(...[['recent', '이번 달'], ['all', '전체']].map(([k, name]) => h('button', {
+    type: 'button', 'aria-pressed': String(view.rank === k),
+    onclick: () => { view.rank = k; drawHome(); },
+  }, name)));
+  $('rank-note').textContent = fallback
+    ? '최근 30일에 공개된 일정이 없어 전체 순위를 보여 줍니다.'
+    : view.rank === 'recent' ? '최근 30일에 공개한 일정이 받은 좋아요·저장과 팔로워를 더해 매겼어요.' : '공개한 일정이 받은 좋아요·저장과 팔로워를 더해 매겼어요.';
+  $('rank-row').replaceChildren(...ranked.map((c, i) => h('li', {},
+    h('a', { href: `#u=${c.uid}`, className: 'creator-tile' },
+      h('span', { className: `rank-no${i < 3 ? ' top' : ''}` }, String(i + 1)),
+      avatar(c.uid, { size: 64 }),
+      h('b', {}, c.nick),
+      h('span', { className: 'creator-meta' }, `좋아요 ${c.likes} · 팔로워 ${c.followers}`),
+      h('span', { className: 'creator-meta' }, `공개 일정 ${c.trips}개`)))));
 }
 
 function coverImg(e) {
@@ -272,9 +303,12 @@ function pubCard(e) {
         e.summary.length > 3 ? h('li', { className: 'more-days' }, `외 ${e.summary.length - 3}일`) : null),
       e.cost ? h('p', { className: 'pub-cost ico-wallet' }, costText(e.cost)) : null,
       h('div', { className: 'pub-foot' },
-        h('span', { className: 'pub-author' },
+        e.curated ? h('span', { className: 'pub-author' },
           h('img', { src: 'icons/bear.png', alt: '', width: 68, height: 70 }),
-          h('span', {}, e.nick)),
+          h('span', {}, e.nick))
+          : h('a', { href: `#u=${e.uid}`, className: 'pub-author', title: `${authorName(e, creatorsNow())}님의 여행자 페이지` },
+            avatar(e.uid, { size: 28 }),
+            h('span', {}, authorName(e, creatorsNow()))),
         markButtons(e))));
 }
 
@@ -299,6 +333,7 @@ async function toggle(kind, e) {
     app.toast(error.message || '잠시 뒤 다시 눌러 주세요.');
   }
   if (location.hash.startsWith('#p=')) renderPub(e.pid, e);
+  else if (location.hash.startsWith('#u=')) drawUser(shownUid);
   else drawHome();
 }
 
@@ -352,7 +387,8 @@ function drawPub(e, plan) {
       h('div', { className: 'pub-hero-text' },
         h('p', { className: 'pub-where' }, `${flagOf(e.country)} ${countryOf(e).name.replace(/\(.*\)/, '')} · ${placeName(e)} · ${nightsText(e.days)}`),
         h('h1', { id: 'pub-name', tabIndex: -1 }, e.title),
-        h('p', { className: 'pub-by' }, e.curated ? '바로트립이 만든 예시 일정' : `${e.nick} · ${ago(e.at)}`))),
+        h('p', { className: 'pub-by' }, e.curated ? '바로트립이 만든 예시 일정' : `${authorName(e, creatorsNow())} · ${ago(e.at)}`))),
+    e.curated ? null : authorBox(e),
     h('div', { className: 'pub-actions' },
       h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '일정 가져오기'),
       markButtons(e, true),
@@ -386,6 +422,101 @@ function drawPub(e, plan) {
       h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '이 일정 내 여행으로 가져오기')),
     similarBox(e),
   ].filter(Boolean));
+}
+
+// 자세히 보기의 작성자: 얼굴, 닉네임, 소개, 팔로우
+function authorBox(e) {
+  const c = creatorOf(e.uid);
+  const me = account();
+  const mine = me?.uid === e.uid;
+  const s = statsOf(board?.list ?? [], e.uid);
+  return h('div', { className: 'panel author-box' },
+    h('a', { href: `#u=${e.uid}`, className: 'author-link' },
+      avatar(e.uid, { size: 52 }),
+      h('span', { className: 'author-text' },
+        h('b', {}, authorName(e, creatorsNow())),
+        h('span', { className: 'creator-meta' }, `공개 일정 ${s.trips}개 · 받은 좋아요 ${s.likes}${c ? ` · 팔로워 ${c.followers}` : ''}`),
+        c?.bio ? h('span', { className: 'author-bio' }, c.bio) : null)),
+    c && !mine ? followButton(e.uid, () => renderPub(e.pid, e)) : null,
+    mine ? h('a', { href: `#u=${e.uid}`, className: 'quiet' }, '내 여행자 페이지') : null);
+}
+
+function followButton(uid, after) {
+  const on = following().has(uid);
+  return h('button', {
+    type: 'button', className: on ? 'quiet follow on' : 'primary follow', 'aria-pressed': String(on),
+    onclick: async (event) => {
+      event.currentTarget.disabled = true;
+      await toggleFollow(uid);
+      after();
+    },
+  }, on ? '팔로잉' : '팔로우');
+}
+
+/* ---------- 여행자 페이지 ---------- */
+
+let shownUid = null;
+export async function renderUser(uid) {
+  shownUid = uid;
+  if (!board) $('pub-body').replaceChildren(h('p', { className: 'hint pub-loading' }, '불러오는 중입니다.'));
+  else drawUser(uid);
+  await refresh();
+  if (shownUid === uid) drawUser(uid);
+}
+
+function drawUser(uid) {
+  const c = creatorOf(uid);
+  const all = board?.list ?? [];
+  const trips = all.filter((e) => e.uid === uid).sort((a, b) => b.at - a.at);
+  const me = account();
+  const mine = me?.uid === uid;
+  if (!c && !trips.length) {
+    document.title = '여행자 - 바로트립';
+    $('pub-body').replaceChildren(h('div', { className: 'empty panel' },
+      h('h3', { id: 'pub-name', tabIndex: -1 }, mine ? '아직 여행자 프로필이 없습니다' : '여행자를 찾을 수 없습니다'),
+      h('p', {}, mine ? '프로필을 만들면 일정을 공개할 때 이 페이지로 사람들이 나를 찾아올 수 있어요.' : '프로필을 지웠거나 주소가 잘못되었습니다.'),
+      h('div', { className: 'empty-actions' },
+        mine ? h('button', { type: 'button', className: 'primary', onclick: () => openProfile() }, '프로필 만들기') : null,
+        h('a', { href: '#home', className: 'quiet' }, '여행 홈으로'))));
+    return;
+  }
+  const name = c?.nick ?? trips[0].nick;
+  document.title = `${name} - 바로트립 여행자`;
+  const s = statsOf(all, uid);
+  const rank = c ? rankCreators(all, creatorsNow()).findIndex((x) => x.uid === uid) : -1;
+  const stat = (n, label) => h('li', {}, h('b', {}, String(n)), h('span', {}, label));
+  $('pub-body').replaceChildren(...[
+    h('a', { href: '#home', className: 'back ico-prev' }, '여행 홈'),
+    h('section', { className: 'panel creator-head' },
+      avatar(uid, { size: 96 }),
+      h('div', { className: 'creator-text' },
+        rank >= 0 ? h('p', { className: 'rank-badge' }, `인기 여행자 ${rank + 1}위`) : null,
+        h('h1', { id: 'pub-name', tabIndex: -1 }, name),
+        c?.bio ? h('p', { className: 'creator-bio' }, c.bio) : null,
+        c && Object.keys(c.links).length ? h('div', { className: 'creator-links' },
+          ...Object.entries(c.links).map(([k, href]) => h('a', {
+            href, target: '_blank', rel: 'noopener noreferrer nofollow', className: `chip link-${k}`,
+          }, LINKS[k].name))) : null),
+      h('ul', { className: 'creator-stats' },
+        stat(s.trips, '공개 일정'), stat(s.likes, '받은 좋아요'), stat(s.saves, '저장'),
+        stat(c?.followers ?? 0, '팔로워'), stat(s.countries, '다녀온 나라')),
+      h('div', { className: 'creator-actions' },
+        c && !mine ? followButton(uid, () => drawUser(uid)) : null,
+        mine ? h('button', { type: 'button', className: 'primary', onclick: () => openProfile() }, c ? '프로필 고치기' : '프로필 만들기') : null,
+        h('button', { type: 'button', className: 'quiet ico-share', onclick: () => shareUser(uid, name) }, '페이지 공유'))),
+    h('section', { className: 'home-section', 'aria-labelledby': 'user-trips-title' },
+      h('div', { className: 'section-head' }, h('h2', { id: 'user-trips-title', className: 'ico-send' }, `공개한 일정 ${trips.length}개`)),
+      trips.length ? h('ul', { className: 'pub-cards' }, ...trips.map((e) => pubCard(e)))
+        : h('p', { className: 'hint' }, mine ? '아직 공개한 일정이 없습니다. 일정 화면의 공유 단추에서 공개할 수 있어요.' : '아직 공개한 일정이 없습니다.')),
+  ].filter(Boolean));
+}
+
+async function shareUser(uid, name) {
+  const url = `${location.origin}${location.pathname}#u=${uid}`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: `${name} - 바로트립`, text: `${name}님의 여행 일정 모음`, url });
+    else { await navigator.clipboard.writeText(url); app.toast('여행자 페이지 링크를 복사했습니다. SNS 소개에 붙여 두세요.'); }
+  } catch { /* 취소 */ }
 }
 
 function similarBox(e) {
@@ -441,15 +572,27 @@ async function takeDown(e) {
 /* ---------- 공개하기 창 ---------- */
 
 // trip: 지금 여행, key: 이 기기에서 여행을 가리키는 값(공유 일정 번호 또는 local), cover: 표지 사진
-export function openPublish({ trip, key, cover }) {
+export async function openPublish(args) {
+  const { trip, key, cover } = args;
   const dialog = $('publish-dialog');
   const form = dialog.querySelector('form');
   const me = account();
+  if (me && !myProfile()) await refreshCreators(true);
+  // 일정은 여행자 프로필(닉네임)로 공개한다. 없으면 먼저 만든다.
+  const prof = myProfile();
   const pid = publishedPid(key);
   const entry = pid ? board?.list.find((e) => e.pid === pid) : null;
   $('publish-login').hidden = Boolean(me);
-  $('publish-fields').hidden = !me;
-  $('publish-save').hidden = !me;
+  $('publish-noprofile').hidden = !me || Boolean(prof);
+  $('publish-as').hidden = !prof;
+  if (prof) {
+    $('publish-as-face').replaceChildren(avatar(me.uid, { size: 40 }));
+    $('publish-as-name').textContent = prof.nick;
+  }
+  $('publish-profile-make').onclick = () => { dialog.close(); openProfile({ then: () => openPublish(args) }); };
+  $('publish-profile-edit').onclick = () => { dialog.close(); openProfile({ then: () => openPublish(args) }); };
+  $('publish-fields').hidden = !prof;
+  $('publish-save').hidden = !prof;
   $('publish-remove').hidden = !me || !pid;
   $('publish-save').textContent = pid ? '다시 올리기' : '공개하기';
   $('publish-heading').textContent = pid ? '공개한 일정 고치기' : '일정 공개하기';
@@ -463,7 +606,6 @@ export function openPublish({ trip, key, cover }) {
   const themes = new Set(entry?.themes ?? []);
   for (const box of form.querySelectorAll('input[name=themes]')) box.checked = themes.has(box.value);
   app.openDialog('publish-dialog', {
-    nick: entry?.nick ?? read(NICK, ''),
     cost: Boolean(entry?.cost),
     cover: Boolean(cover && (entry ? entry.cover : true)),
   }, {});
@@ -472,8 +614,8 @@ export function openPublish({ trip, key, cover }) {
   form.onsubmit = async (event) => {
     if (event.submitter?.value !== 'save') return;
     event.preventDefault();
-    const nick = form.elements.nick.value.trim().slice(0, MAX_NICK);
-    if (!nick) { error.textContent = '닉네임을 적어 주세요.'; return; }
+    const nick = myProfile()?.nick.slice(0, MAX_NICK);
+    if (!nick) { error.textContent = '여행자 프로필을 먼저 만들어 주세요.'; return; }
     if (!trip.days.some((d) => d.items.some((i) => i.kind !== 'idea'))) { error.textContent = '공개할 일정이 없습니다. 일정을 먼저 넣어 주세요.'; return; }
     const picked = [...form.querySelectorAll('input[name=themes]:checked')].map((b) => b.value);
     const id = pid ?? newPid();
@@ -482,7 +624,6 @@ export function openPublish({ trip, key, cover }) {
     try {
       const copy = toPublic(trip, { uid: account().uid, nick, themes: picked, withCost: form.elements.cost.checked });
       await publish(id, copy, cover && form.elements.cover.checked ? cover : null);
-      write(NICK, nick);
       setPublished(key, id);
       board = null;
       dialog.close();

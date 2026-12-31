@@ -138,6 +138,21 @@
       </div>
       <ul id="forme-cards" class="pub-cards"></ul>
     </section>
+    <section id="feed-box" class="home-section" aria-labelledby="feed-title" hidden>
+      <div class="section-head">
+        <h2 id="feed-title" class="ico-user">팔로우 소식</h2>
+        <p>내가 팔로우한 여행자가 새로 공개한 일정이에요.</p>
+      </div>
+      <ul id="feed-cards" class="pub-cards"></ul>
+    </section>
+    <section id="creators-box" class="home-section" aria-labelledby="creators-title" hidden>
+      <div class="section-head">
+        <h2 id="creators-title" class="ico-star">인기 여행자</h2>
+        <p id="rank-note"></p>
+      </div>
+      <div id="rank-modes" class="dest-modes" role="group" aria-label="순위 기간"></div>
+      <ol id="rank-row" class="rank-row"></ol>
+    </section>
     <section class="home-section" aria-labelledby="pub-title">
       <div class="section-head">
         <h2 id="pub-title" class="ico-megaphone">사람들이 공개한 여행 일정</h2>
@@ -542,6 +557,36 @@
     <button type="button" role="menuitem" id="account-menu-out" class="ico-exit">로그아웃</button>
   </div>
 
+  <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-heading">
+    <form method="dialog">
+      <h2 id="profile-heading">여행자 프로필 만들기</h2>
+      <p id="profile-intro" class="hint">여행 홈에서 쓸 닉네임을 정해 주세요. 일정을 공개하면 이 프로필로 보이고, 다른 여행자가 내 페이지를 찾아와 팔로우할 수 있어요. 구글 계정의 이름과 사진은 공개되지 않습니다.</p>
+      <div class="profile-face-row">
+        <span id="profile-face"></span>
+        <div class="profile-face-actions">
+          <div class="share-buttons">
+            <button type="button" id="profile-photo-pick" class="quiet">사진 올리기</button>
+            <button type="button" id="profile-photo-remove" class="text-btn" hidden>사진 지우기</button>
+          </div>
+          <div id="profile-bears" class="profile-bears" role="group" aria-label="사진이 없을 때 쓸 곰 색"></div>
+        </div>
+        <input type="file" id="profile-file" accept="image/*" hidden>
+      </div>
+      <label>닉네임<input name="nick" maxlength="20" autocomplete="off" spellcheck="false" placeholder="예: 여행하는곰" required></label>
+      <p id="profile-nick-state" class="nick-state" aria-live="polite"></p>
+      <label>한 줄 소개 (선택)<textarea name="bio" rows="2" maxlength="150" placeholder="예: 아이와 함께 동남아 휴양지를 다녀요"></textarea></label>
+      <fieldset class="profile-links-box">
+        <legend>SNS 링크 (선택)</legend>
+        <div id="profile-links" class="profile-links"></div>
+      </fieldset>
+      <div class="dialog-actions">
+        <button type="button" id="profile-later" data-act="cancel" class="quiet">나중에 하기</button>
+        <button type="button" id="profile-cancel" data-act="cancel" class="quiet">취소</button>
+        <button value="save" id="profile-save" class="primary">프로필 만들기</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading">
     <form method="dialog">
       <h2 id="share-heading">일정 공유</h2>
@@ -598,8 +643,16 @@
         <p>공개하려면 구글로 로그인해야 합니다. 카드에는 아래에서 정하는 닉네임만 보입니다.</p>
         <button type="button" class="primary ico-user" data-go="account">로그인하기</button>
       </div>
+      <div id="publish-noprofile" class="publish-login" hidden>
+        <p>일정은 여행자 프로필로 공개됩니다. 닉네임을 정하면 사람들이 내 페이지를 찾아와 다른 일정도 보고 팔로우할 수 있어요.</p>
+        <button type="button" id="publish-profile-make" class="primary ico-user">프로필 만들기</button>
+      </div>
+      <div id="publish-as" class="publish-as" hidden>
+        <span id="publish-as-face"></span>
+        <span class="publish-as-text"><span class="hint">이 프로필로 공개합니다</span><b id="publish-as-name"></b></span>
+        <button type="button" id="publish-profile-edit" class="text-btn">프로필 고치기</button>
+      </div>
       <div id="publish-fields" class="publish-fields">
-        <label>닉네임<input name="nick" maxlength="20" autocomplete="off" placeholder="예: 여행하는 곰" required></label>
         <fieldset class="cat-list">
           <legend>어떤 여행인가요? (여러 개 고를 수 있어요)</legend>
           <div id="publish-themes" class="cat-list"></div>
@@ -607,7 +660,7 @@
         <label class="check"><input type="checkbox" name="cost"><span id="publish-cost-label">예상 경비 공개(총액과 분류별 합계만)</span></label>
         <label class="check" id="publish-cover-row"><input type="checkbox" name="cover"><span>표지 사진도 공개</span></label>
         <div class="publish-note">
-          <p><b>공개되는 것</b> 여행 이름, 나라·도시, 며칠, 떠나는 달, 날짜별 일정(시간·제목·장소·종류), 닉네임</p>
+          <p><b>공개되는 것</b> 여행 이름, 나라·도시, 며칠, 떠나는 달, 날짜별 일정(시간·제목·장소·종류), 여행자 프로필(닉네임·사진·소개)</p>
           <p><b>공개되지 않는 것</b> 메모, 관련 링크, 할 일, 일정 보관소, 함께하는 사람, 초대 링크, 지출 하나하나</p>
         </div>
       </div>
@@ -733,6 +786,13 @@
           <p id="account-email" class="hint"></p>
         </div>
       </div>
+      <div class="account-creator">
+        <p id="account-creator-note" class="hint"></p>
+        <div class="share-buttons">
+          <button type="button" id="account-profile" class="primary ico-user"></button>
+          <button type="button" id="account-page" class="quiet" hidden>내 여행자 페이지</button>
+        </div>
+      </div>
       <p id="account-sync" class="account-sync" role="status"></p>
       <div class="account-actions">
         <button type="button" id="account-sync-now" class="quiet ico-undo">지금 동기화</button>
@@ -740,7 +800,7 @@
       </div>
       <details class="account-danger">
         <summary>계정 삭제</summary>
-        <p>계정에 둔 여행 목록과 프로필을 지우고 로그인 계정도 지웁니다. 공유 일정 자체와 이 기기의 목록은 남습니다.</p>
+        <p>계정에 둔 여행 목록, 여행자 프로필(닉네임·사진·소개), 공개한 일정, 좋아요·저장·팔로우 기록을 지우고 로그인 계정도 지웁니다. 공유 일정 자체와 이 기기의 목록은 남습니다.</p>
         <button type="button" id="delete-account" class="danger">계정 삭제</button>
       </details>
       <p class="hint"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>

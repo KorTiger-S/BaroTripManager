@@ -471,6 +471,69 @@
           }
         }
       }
+    },
+    "creators": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "profile": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['nick', 'bear', 'at'])",
+          "nick": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20 && newData.parent().parent().parent().parent().child('nicks/' + newData.val().toLowerCase()).val() === auth.uid"
+          },
+          "bio": {
+            ".validate": "newData.isString() && newData.val().length <= 150"
+          },
+          "bear": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
+          },
+          "photo": {
+            ".validate": "newData.isBoolean()"
+          },
+          "links": {
+            "$k": {
+              ".validate": "$k.matches(/^(insta|youtube|blog|web)$/) && newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 200"
+            }
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "followers": {
+          ".write": "auth != null && newData.exists() && data.parent().child('profile').exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!root.child('follows/' + auth.uid + '/' + $uid).exists() && newData.parent().parent().parent().child('follows/' + auth.uid + '/' + $uid).exists() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (root.child('follows/' + auth.uid + '/' + $uid).exists() && !newData.parent().parent().parent().child('follows/' + auth.uid + '/' + $uid).exists() && newData.val() === data.val() - 1))"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "nicks": {
+      ".read": true,
+      "$key": {
+        ".write": "auth != null && (newData.exists() ? (!data.exists() && newData.val() === auth.uid && newData.parent().parent().child('creators/' + auth.uid + '/profile/nick').exists() && newData.parent().parent().child('creators/' + auth.uid + '/profile/nick').val().toLowerCase() === $key) : (data.val() === auth.uid && (!newData.parent().parent().child('creators/' + auth.uid + '/profile/nick').exists() || newData.parent().parent().child('creators/' + auth.uid + '/profile/nick').val().toLowerCase() !== $key)))",
+        ".validate": "newData.isString() && $key.matches(/^[0-9a-z_가-힣]{2,20}$/) && !$key.matches(/^(barotrip|admin|바로트립|운영자|관리자)/)"
+      }
+    },
+    "creatorPhoto": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 100000"
+      }
+    },
+    "follows": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$c": {
+          ".write": "auth != null && auth.uid === $uid && $c !== $uid && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('creators/' + $c + '/followers').val() === (root.child('creators/' + $c + '/followers').exists() ? root.child('creators/' + $c + '/followers').val() : 0) + 1) : (!root.child('creators/' + $c + '/profile').exists() || newData.parent().parent().parent().child('creators/' + $c + '/followers').val() === root.child('creators/' + $c + '/followers').val() - 1))",
+          ".validate": "newData.isNumber()"
+        }
+      }
     }
   }
 }

@@ -24,7 +24,8 @@ import {
 } from './account.js';
 import { cardFaces, coverPhoto, coverSynced, setCardFaces, markCoverSynced, setCoverPhoto, shrinkPhoto } from './covers.js';
 import { CATS, digitsOf, settle } from './expenses.js';
-import { initExplore, openPublish, publishNote, publishedEntry, renderHome, renderPub } from './explore.js';
+import { initExplore, openPublish, publishNote, publishedEntry, renderHome, renderPub, renderUser } from './explore.js';
+import { askProfileAfterLogin, initProfile, myProfile, openProfile, refreshCreators } from './profile.js';
 import { qrPath, tripText } from './share.js';
 import { forgetMe } from './community.js';
 import { DESTS, destOf, destsOf } from './discover.js';
@@ -145,7 +146,7 @@ function toast(message, undo = null) {
 const LIST = '#trips';
 const HOME = '#home';
 // 주소가 일정이 아닌 화면을 가리키는지(공유 일정을 받는 동안 주소를 #r=로 바꾸지 않는다)
-const browsing = () => location.hash === LIST || location.hash === HOME || /^#[pd]=/.test(location.hash);
+const browsing = () => location.hash === LIST || location.hash === HOME || /^#[pdu]=/.test(location.hash);
 // 일정이 아닌 화면(여행 홈, 공개 일정, 내 여행)을 보는 중
 const listing = () => document.body.classList.contains('listing');
 
@@ -2075,7 +2076,7 @@ function showPage(next, pid = null) {
   document.body.classList.toggle('listing', next !== 'trip');
   $('trip-list').hidden = next !== 'list';
   $('home').hidden = next !== 'home';
-  $('pub').hidden = next !== 'pub';
+  $('pub').hidden = next !== 'pub' && next !== 'user';
   // 메뉴에서 지금 화면 표시
   for (const a of document.querySelectorAll('.rail a.go[data-page]')) a.setAttribute('aria-current', a.dataset.page === next ? 'page' : 'false');
   document.querySelector('.rail [data-go="top"]').setAttribute('aria-current', next === 'trip' ? 'page' : 'false');
@@ -2092,6 +2093,9 @@ function showPage(next, pid = null) {
   } else if (next === 'pub') {
     scrollTo(0, 0);
     renderPub(pid).then(() => $('pub-name')?.focus({ preventScroll: true }));
+  } else if (next === 'user') {
+    scrollTo(0, 0);
+    renderUser(pid).then(() => $('pub-name')?.focus({ preventScroll: true }));
   } else if (before !== 'trip') {
     render();
   }
@@ -2399,6 +2403,11 @@ function openLink() {
     showPage('pub', pid);
     return;
   }
+  const uid = /^#u=([\w-]{1,128})$/.exec(location.hash)?.[1];
+  if (uid) {
+    showPage('user', uid);
+    return;
+  }
   // 새 일정을 여는 중이면 불러올 때까지 예전 일정을 보이지 않는다.
   const id = /^#r=(.+)$/.exec(location.hash)?.[1];
   if (canSync && id && ROOM_ID.test(id)) joinRoom(id);
@@ -2416,6 +2425,15 @@ async function refreshForecast() {
 // 주소만으로 열면 여행 목록부터 보인다. 새 버전으로 바꾸느라 다시 연 경우는 보던 일정으로 돌아간다.
 if (!location.hash && resumeDay === null) history.replaceState(null, '', HOME);
 initExplore({ toast, openDialog, openAccount, startTrip, openNewTrip, onPublishChange: renderPublishState });
+initProfile({
+  toast, openDialog, openAccount,
+  onProfileChange() {
+    renderAccount();
+    if (page() === 'home') renderHome();
+    const uid = /^#u=([\w-]{1,128})$/.exec(location.hash)?.[1];
+    if (uid) renderUser(uid);
+  },
+});
 const opened = location.hash;
 // 공유 일정을 열 때는 예시 일정과 그 지도를 먼저 불러오지 않는다.
 // 마지막으로 본 공유 일정은 목록을 보는 동안에도 받아 두어 인터넷 없이 열 수 있게 한다.
@@ -2623,6 +2641,13 @@ function renderAccount() {
   $('account-initial').textContent = (me.name || me.email || '?').slice(0, 1);
   const count = readList().length;
   const minutes = Math.round((syncState.at - Date.now()) / 60000);
+  // 여행자 프로필
+  const prof = myProfile();
+  $('account-creator-note').textContent = prof
+    ? `여행자 닉네임: ${prof.nick} · 팔로워 ${prof.followers}명`
+    : '여행자 프로필을 만들면 일정을 공개할 때 내 닉네임과 페이지로 보이고, 사람들이 나를 팔로우할 수 있어요.';
+  $('account-profile').textContent = prof ? '프로필 고치기' : '여행자 프로필 만들기';
+  $('account-page').hidden = !prof;
   $('account-sync').textContent = syncState.error
     || (syncing ? '여행 목록을 동기화하는 중입니다.'
       : syncState.at ? `${minutes === 0 ? '방금' : ago.format(minutes, 'minute')} 여행 ${count}개를 동기화했습니다. 다른 기기에서도 같은 계정으로 로그인하면 이 목록이 그대로 보입니다.`
@@ -2668,6 +2693,9 @@ async function onCredential({ credential }) {
     saveProfile(me).catch(() => {});
     await syncAccount();
     toast(`${me.name || me.email}님, 로그인했습니다. 여행 목록을 동기화했습니다.`);
+    // 처음 로그인했으면 여행자 프로필(닉네임)을 만들게 한다.
+    await askProfileAfterLogin(() => $('account-dialog').close());
+    renderAccount();
   } catch {
     showAccountError('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.');
   }
@@ -2676,11 +2704,14 @@ async function onCredential({ credential }) {
 function openAccount() {
   showAccountError('');
   renderAccount();
+  if (account()) refreshCreators().then(renderAccount);
   $('account-dialog').showModal();
   renderGsiButton();
   if (account()) syncAccount();
 }
 $('account-close').onclick = () => $('account-dialog').close();
+$('account-profile').onclick = () => { $('account-dialog').close(); openProfile(); };
+$('account-page').onclick = () => { $('account-dialog').close(); location.hash = `#u=${account().uid}`; };
 $('account-sync-now').onclick = () => { syncAccount(); renderAccount(); };
 $('sign-out').onclick = () => {
   signOut();

@@ -76,3 +76,28 @@ export function setCardFaces(id, members) {
     else localStorage.removeItem(FACES + id);
   } catch { /* 얼굴은 다음에 */ }
 }
+
+// 프로필 사진: 가운데를 정사각형으로 잘라 240×240으로 줄인다(서버 한도 100KB). 읽지 못하면 null.
+export async function shrinkAvatar(file, size = 240) {
+  if (!file?.type?.startsWith('image/')) return null;
+  const src = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+  if (!src) return null;
+  const img = new Image();
+  const ok = await new Promise((resolve) => { img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = src; });
+  if (!ok || !img.naturalWidth) return null;
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  canvas.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+  for (const q of [0.82, 0.7, 0.55]) {
+    const url = canvas.toDataURL('image/jpeg', q);
+    if (url.length < 90000) return url;
+  }
+  return null;
+}

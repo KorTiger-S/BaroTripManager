@@ -1,11 +1,13 @@
-// 공개 일정 주고받기: 목록, 상세, 공개·내리기, 좋아요·저장, 신고. Firebase REST를 SDK 없이 쓴다.
+// 공개 일정 주고받기: 목록, 상세, 공개·내리기, 좋아요·저장, 신고, 여행자 프로필과 팔로우. Firebase REST를 SDK 없이 쓴다.
 // 서버 규칙(database.rules.json)이 작성자 확인과 좋아요·저장 수(한 사람이 1씩만)를 지킨다.
 import { account, idToken } from './account.js';
 import { DATABASE_URL } from './config.js';
 import { normalizeBoard, normalizePlan } from './publish.js';
+import { nickKey, normalizeCreators } from './creators.js';
 
 const TIMEOUT = 15000;
 const BOARD = 'baro-trip:board';
+const CREATORS = 'baro-trip:creators';
 
 function url(path, params = {}) {
   const u = new URL(DATABASE_URL);
@@ -100,7 +102,78 @@ export async function setMark(kind, pid, on) {
   throw new Error('잠시 뒤 다시 눌러 주세요.');
 }
 
+/* ---------- 여행자 프로필과 팔로우 ---------- */
+
+// 모든 여행자 프로필: Map(uid → 프로필). 인터넷이 안 되면 마지막으로 받은 것
+export async function loadCreators() {
+  try {
+    const raw = await getJson('/creators');
+    try { localStorage.setItem(CREATORS, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
+    return normalizeCreators(raw);
+  } catch (error) {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(CREATORS)); } catch { /* 없음 */ }
+    if (!cached) throw error;
+    return normalizeCreators(cached);
+  }
+}
+
+// 이 닉네임을 쓰는 사람의 uid(없으면 null)
+export async function nickOwner(nick) {
+  const uid = await getJson(`/nicks/${encodeURIComponent(nickKey(nick))}`);
+  return typeof uid === 'string' ? uid : null;
+}
+
+export async function loadCreatorPhoto(uid) {
+  const data = await getJson(`/creatorPhoto/${uid}`);
+  return typeof data === 'string' && data.startsWith('data:image/') ? data : null;
+}
+
+// 프로필 저장(처음 만들기와 고치기). before: 지금 프로필(없으면 null), photo: data URL이면 바꾸고, null이면 지우고, undefined면 그대로
+export async function saveProfile({ nick, bio, bear, links }, before, photo) {
+  const { me, token } = await signed();
+  const key = nickKey(nick);
+  const oldKey = before ? nickKey(before.nick) : null;
+  const hasPhoto = photo === undefined ? Boolean(before?.photo) : Boolean(photo);
+  const changes = {
+    [`creators/${me.uid}/profile`]: { nick: nick.trim(), bio, bear, links, photo: hasPhoto, at: before?.at || Date.now() },
+  };
+  if (key !== oldKey) {
+    changes[`nicks/${key}`] = me.uid;
+    if (oldKey) changes[`nicks/${oldKey}`] = null;
+  }
+  if (photo !== undefined) changes[`creatorPhoto/${me.uid}`] = photo;
+  if (await patch(changes, token)) return;
+  throw new Error(key !== oldKey && await nickOwner(nick).catch(() => null)
+    ? '그사이 다른 사람이 이 닉네임을 가져갔습니다. 다른 닉네임을 적어 주세요.'
+    : '저장하지 못했습니다. 다시 로그인한 뒤 해 주세요.');
+}
+
+// 내가 팔로우한 여행자의 uid
+export async function loadFollows() {
+  const { me, token } = await signed();
+  return new Set(Object.keys((await getJson(`/follows/${me.uid}`, token)) ?? {}));
+}
+
+// 팔로우를 켜고 끈다. 팔로워 수는 기록과 함께 1씩만 바뀐다(좋아요와 같은 방식). 바뀐 뒤의 수를 돌려준다.
+export async function setFollow(uid, on) {
+  const { me, token } = await signed();
+  for (let tries = 0; tries < 3; tries += 1) {
+    const now = Math.max(0, Number(await getJson(`/creators/${uid}/followers`)) || 0);
+    const next = on ? now + 1 : now - 1;
+    if (next < 0) {
+      // 상대가 프로필을 지웠으면 내 기록만 지운다.
+      await patch({ [`follows/${me.uid}/${uid}`]: null }, token);
+      return 0;
+    }
+    if (await patch({ [`follows/${me.uid}/${uid}`]: on ? Date.now() : null, [`creators/${uid}/followers`]: next }, token)) return next;
+    if (!on && await patch({ [`follows/${me.uid}/${uid}`]: null }, token)) return now;
+  }
+  throw new Error('잠시 뒤 다시 눌러 주세요.');
+}
+
 // 계정을 지우기 전에: 내가 공개한 일정을 내리고, 좋아요·저장 기록을 지운다(숫자도 하나씩 줄인다).
+// 팔로우를 모두 풀고, 내 여행자 프로필(닉네임, 사진)도 지운다.
 export async function forgetMe() {
   const { me, token } = await signed();
   const meta = (await getJson('/publicMeta', token)) ?? {};
@@ -113,6 +186,13 @@ export async function forgetMe() {
       else await patch({ [`${kind}/${me.uid}/${pid}`]: null }, token);
     }
   }
+  for (const uid of await loadFollows()) await setFollow(uid, false).catch(() => {});
+  const mine = (await getJson(`/creators/${me.uid}/profile`))?.nick;
+  await patch({
+    [`creators/${me.uid}`]: null,
+    [`creatorPhoto/${me.uid}`]: null,
+    ...(typeof mine === 'string' ? { [`nicks/${nickKey(mine)}`]: null } : {}),
+  }, token);
 }
 
 export async function report(pid, reason) {

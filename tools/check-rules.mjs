@@ -33,6 +33,7 @@ const F = '/feedback/' + 'f'.repeat(24);
 const P = 'p'.repeat(24);
 const info = (uid) => ({ uid, nick: '곰', title: '도쿄', country: 'JP', city: '도쿄', days: 2, month: '2027-02', summary: ['도착', '귀국'], at: Date.now(), stops: 2, themes: { food: true }, cost: { currency: 'JPY', total: 1000, heads: 2, byCat: { food: 1000 } } });
 const plan = [{ title: '도착', items: [{ time: '10:00', title: '공항', kind: 'move', place: '하네다' }] }, { items: [{ title: '귀국', kind: 'move' }] }];
+const prof = (nick) => ({ nick, bear: 1, at: Date.now() });
 const cases = [
   // 의견 보내기: 누구나 새로 쓸 수만 있고, 읽기·고치기·지우기는 안 된다.
   ['feedback without login', 'PUT', F, fb, null, ok],
@@ -161,6 +162,47 @@ const cases = [
   ['report cannot be changed', 'PUT', `/reports/${P}/eve`, { at: Date.now(), reason: '다른 이유' }, 'eve', no],
   ['author unpublishes', 'PATCH', '/', { [`publicMeta/${P}`]: null, [`publicPlan/${P}`]: null, [`publicCover/${P}`]: null }, 'alice', ok],
   ['eve drops save after unpublish', 'DELETE', `/saved/eve/${P}`, undefined, 'eve', ok],
+  // 여행자 프로필: 닉네임은 겹칠 수 없고(nicks 색인), 본인만 고친다. 팔로워 수는 팔로우 기록과 함께 1씩만.
+  ['profile needs nick index', 'PUT', '/creators/alice/profile', prof('여행곰'), 'alice', no],
+  ['nick index needs profile', 'PUT', '/nicks/여행곰', 'alice', 'alice', no],
+  ['create profile with nick', 'PATCH', '/', { 'nicks/여행곰': 'alice', 'creators/alice/profile': prof('여행곰') }, 'alice', ok],
+  ['anyone reads creators', 'GET', '/creators', undefined, null, ok],
+  ['anyone checks nick', 'GET', '/nicks/여행곰', undefined, null, ok],
+  ['bob cannot take same nick', 'PATCH', '/', { 'nicks/여행곰': 'bob', 'creators/bob/profile': prof('여행곰') }, 'bob', no],
+  ['bob cannot take nick in other case', 'PATCH', '/', { 'nicks/abc_trip': 'bob', 'creators/bob/profile': prof('ABC_trip') }, 'bob', ok],
+  ['eve cannot take ABC_trip lowercase', 'PATCH', '/', { 'nicks/abc_trip': 'eve', 'creators/eve/profile': prof('abc_trip') }, 'eve', no],
+  ['reserved nick rejected', 'PATCH', '/', { 'nicks/바로트립': 'eve', 'creators/eve/profile': prof('바로트립') }, 'eve', no],
+  ['nick with space rejected', 'PATCH', '/', { 'nicks/a b': 'eve', 'creators/eve/profile': prof('a b') }, 'eve', no],
+  ['one letter nick rejected', 'PATCH', '/', { 'nicks/곰': 'eve', 'creators/eve/profile': prof('곰') }, 'eve', no],
+  ['bob cannot edit alice profile', 'PUT', '/creators/alice/profile/bio', '해킹', 'bob', no],
+  ['alice edits bio', 'PUT', '/creators/alice/profile/bio', '먹으러 다니는 곰', 'alice', ok],
+  ['bio too long', 'PUT', '/creators/alice/profile/bio', 'x'.repeat(151), 'alice', no],
+  ['link must be https', 'PUT', '/creators/alice/profile/links/insta', 'javascript:alert(1)', 'alice', no],
+  ['unknown link kind', 'PUT', '/creators/alice/profile/links/tiktok', 'https://tiktok.com/@a', 'alice', no],
+  ['alice adds insta', 'PUT', '/creators/alice/profile/links/insta', 'https://instagram.com/bear', 'alice', ok],
+  ['extra profile field', 'PUT', '/creators/alice/profile/email', 'a@b.c', 'alice', no],
+  ['alice cannot set followers', 'PUT', '/creators/alice/followers', 100, 'alice', no],
+  ['alice cannot steal bob nick index', 'DELETE', '/nicks/abc_trip', undefined, 'alice', no],
+  ['bob cannot drop current nick index', 'DELETE', '/nicks/abc_trip', undefined, 'bob', no],
+  ['bob renames', 'PATCH', '/', { 'nicks/abc_trip': null, 'nicks/새이름': 'bob', 'creators/bob/profile/nick': '새이름' }, 'bob', ok],
+  ['old nick is free again', 'PATCH', '/', { 'nicks/abc_trip': 'eve', 'creators/eve/profile': prof('abc_trip') }, 'eve', ok],
+  ['alice adds photo', 'PUT', '/creatorPhoto/alice', 'data:image/jpeg;base64,AAAA', 'alice', ok],
+  ['bob cannot change alice photo', 'PUT', '/creatorPhoto/alice', 'data:image/jpeg;base64,BBBB', 'bob', no],
+  ['photo must be image', 'PUT', '/creatorPhoto/alice', 'https://x.com/a.png', 'alice', no],
+  ['bob follows alice', 'PATCH', '/', { 'follows/bob/alice': 1, 'creators/alice/followers': 1 }, 'bob', ok],
+  ['bob follows twice', 'PATCH', '/', { 'follows/bob/alice': 2, 'creators/alice/followers': 2 }, 'bob', no],
+  ['follow without count', 'PUT', '/follows/eve/alice', 1, 'eve', no],
+  ['count +2 rejected', 'PATCH', '/', { 'follows/eve/alice': 1, 'creators/alice/followers': 3 }, 'eve', no],
+  ['self follow rejected', 'PATCH', '/', { 'follows/alice/alice': 1, 'creators/alice/followers': 2 }, 'alice', no],
+  ['follow for someone else', 'PATCH', '/', { 'follows/eve/alice': 1, 'creators/alice/followers': 2 }, 'bob', no],
+  ['follow without profile', 'PATCH', '/', { 'follows/bob/nobody': 1, 'creators/nobody/followers': 1 }, 'bob', no],
+  ['bob reads own follows', 'GET', '/follows/bob', undefined, 'bob', ok],
+  ['eve cannot read bob follows', 'GET', '/follows/bob', undefined, 'eve', no],
+  ['eve follows alice', 'PATCH', '/', { 'follows/eve/alice': 1, 'creators/alice/followers': 2 }, 'eve', ok],
+  ['bob unfollows', 'PATCH', '/', { 'follows/bob/alice': null, 'creators/alice/followers': 1 }, 'bob', ok],
+  ['bob cannot delete alice', 'DELETE', '/creators/alice', undefined, 'bob', no],
+  ['alice deletes profile', 'PATCH', '/', { 'creators/alice': null, 'nicks/여행곰': null, 'creatorPhoto/alice': null }, 'alice', ok],
+  ['eve drops follow of deleted', 'DELETE', '/follows/eve/alice', undefined, 'eve', ok],
 ];
 let bad = 0;
 for (const [name, method, path, body, uid, want] of cases) {
