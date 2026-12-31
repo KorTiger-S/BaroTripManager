@@ -109,13 +109,20 @@
         <button type="button" class="account-btn login-only" aria-haspopup="menu" aria-expanded="false"></button>
       </div>
     </div>
-    <div id="home-filters" class="filters home-filters scroll-x" role="group" aria-label="공개 일정 고르기"></div>
+    <div class="home-filters">
+      <div id="home-where" class="seg" role="group" aria-label="국내·해외"></div>
+      <div class="theme-line">
+        <div id="home-themes" class="theme-chips" role="group" aria-label="테마"></div>
+        <button type="button" id="themes-toggle" class="theme-more" aria-expanded="false" aria-controls="home-themes" hidden>테마 더보기</button>
+      </div>
+    </div>
     <section class="home-section" aria-labelledby="dest-title">
       <div class="section-head">
         <h2 id="dest-title" class="ico-globe">여행지</h2>
         <div id="dest-modes" class="seg" role="group" aria-label="여행지 고르는 기준"></div>
       </div>
       <ul id="dest-row" class="dest-row scroll-x"></ul>
+      <button type="button" id="dest-all" class="dest-all" aria-expanded="false" aria-controls="dest-row">여행지 모두 보기</button>
     </section>
     <section class="home-section" aria-labelledby="pub-title">
       <div class="section-head">

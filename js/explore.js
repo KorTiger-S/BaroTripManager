@@ -24,7 +24,7 @@ const PAGE = 8;
 const FRESH_MS = 60000;
 
 let app = null;
-const view = { where: 'all', theme: '', dest: '', dmode: 'hot', tab: '', query: '', shown: PAGE, rank: 'recent' };
+const view = { where: 'all', theme: '', dest: '', dmode: 'hot', dall: false, themesOpen: false, tab: '', query: '', shown: PAGE, rank: 'recent' };
 let board = null; // { list, offline, at }
 let marks = null; // { liked: Set, saved: Set, uid }
 const covers = new Map(); // 공개 번호 → 표지 사진(data URL) 또는 null
@@ -68,6 +68,11 @@ export function initExplore(deps) {
   $('pub-more').onclick = () => { view.shown += PAGE; drawHome(); };
   $('home-new').onclick = () => $('new-trip').click();
   for (const el of document.querySelectorAll('#home .scroll-x')) scroller(el);
+  $('themes-toggle').onclick = () => { view.themesOpen = !view.themesOpen; drawFilters(); };
+  $('dest-all').onclick = () => { view.dall = !view.dall; drawDests(); };
+  // 창 너비가 바뀌면 첫 줄에 들어가는 테마 수가 달라진다.
+  new ResizeObserver(() => fitThemes()).observe($('home-themes'));
+  new ResizeObserver(() => fitDests()).observe($('dest-row'));
   $('publish-themes').replaceChildren(...Object.entries(THEMES).map(([k, name]) => h('label', {},
     h('input', { type: 'checkbox', name: 'themes', value: k }), name)));
 }
@@ -103,21 +108,39 @@ export async function renderHome() {
   drawHome();
 }
 
-function filterButtons() {
-  // 공개 일정 수는 붙이지 않는다. 아직 공개된 일정이 적을 때 '국내 (0)'처럼 보여 고장 난 것 같다.
-  const where = { all: '전체', home: '국내', abroad: '해외' };
-  return [
-    ...Object.entries(where).map(([k, name]) => h('button', {
-      type: 'button', className: k === 'home' ? 'ico-plane' : k === 'abroad' ? 'ico-globe' : '',
-      'aria-pressed': String(view.where === k),
-      onclick: () => { view.where = k; view.shown = PAGE; drawHome(); },
-    }, name)),
-    ...Object.entries(THEMES).map(([k, name]) => h('button', {
-      type: 'button', className: 'theme-chip',
-      'aria-pressed': String(view.theme === k),
-      onclick: () => { view.theme = view.theme === k ? '' : k; view.shown = PAGE; drawHome(); },
-    }, name)),
-  ];
+// 국내·해외는 작은 세 칸, 테마는 한 줄만 보이다가 '테마 더보기'로 아래로 펼친다.
+function drawFilters() {
+  segButtons($('home-where'), [['all', '전체'], ['home', '국내'], ['abroad', '해외']], view.where, (k) => { view.where = k; view.shown = PAGE; drawHome(); });
+  const box = $('home-themes');
+  const chip = ([k, name]) => h('button', {
+    type: 'button', className: 'theme-chip', 'aria-pressed': String(view.theme === k),
+    onclick: () => { view.theme = view.theme === k ? '' : k; view.shown = PAGE; drawHome(); },
+  }, name);
+  const all = Object.entries(THEMES);
+  box.classList.toggle('open', view.themesOpen);
+  box.replaceChildren(...all.map(chip));
+  fitThemes();
+}
+
+// 접혀 있을 때: 첫 줄에 들어가지 않는 테마는 가리고(누를 수 없게) '테마 더보기'를 보인다.
+// 고른 테마가 가려지면 맨 앞으로 옮겨 늘 보이게 한다.
+function fitThemes() {
+  const box = $('home-themes');
+  const toggle = $('themes-toggle');
+  for (const b of box.children) b.inert = false;
+  if (!box.offsetParent) return; // 홈이 숨어 있으면 잴 수 없다(다시 그릴 때 맞춘다)
+  const top = box.firstElementChild?.offsetTop ?? 0;
+  const over = () => [...box.children].filter((b) => b.offsetTop > top + 4);
+  if (!view.themesOpen) {
+    const picked = [...box.children].find((b) => b.getAttribute('aria-pressed') === 'true');
+    if (picked && over().includes(picked)) box.prepend(picked);
+  }
+  const hidden = over();
+  toggle.hidden = !hidden.length && !view.themesOpen;
+  if (!view.themesOpen) for (const b of hidden) b.inert = true;
+  toggle.setAttribute('aria-expanded', String(view.themesOpen));
+  toggle.textContent = view.themesOpen ? '접기' : `더보기 ${hidden.length}`;
+  toggle.setAttribute('aria-label', view.themesOpen ? '테마 접기' : `테마 ${hidden.length}개 더보기`);
 }
 
 // 고른 여행지의 일정 보관소(바로트립이 고른 가 볼 곳). 이 장소들을 보관소에 넣어 새 여행을 만들 수 있다.
@@ -167,6 +190,9 @@ function drawDests() {
     return words.every((w) => hay.includes(w));
   }) : [];
   const dests = found.length ? found : ranked;
+  $('dest-row').classList.toggle('all', view.dall);
+  $('dest-all').setAttribute('aria-expanded', String(view.dall));
+  $('dest-all').textContent = view.dall ? '접기' : `여행지 ${dests.length}곳 모두 보기`;
   $('dest-row').replaceChildren(...dests.map((d) => h('li', {},
     h('a', {
       href: view.dest === d.key ? '#home' : `#d=${d.key}`, className: 'dest-tile',
@@ -175,6 +201,14 @@ function drawDests() {
     },
     h('img', { src: photoOf(d.key) ?? `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy', width: 72, height: 72 }),
     h('span', { className: 'dest-name' }, d.name)))));
+  fitDests();
+}
+
+// '여행지 모두 보기'는 한 줄에 다 들어가지 않을 때만(펼친 뒤에는 '접기'로 늘 보인다)
+function fitDests() {
+  const row = $('dest-row');
+  if (!row.offsetParent) return;
+  $('dest-all').hidden = !view.dall && row.scrollWidth <= row.clientWidth + 2;
 }
 
 // 일정 탭: 내용이 있는 것만 보인다. 공개 일정이 하나도 없으면 바로트립 추천이 먼저.
@@ -194,7 +228,7 @@ function tripTabs(all, p) {
 }
 
 function drawHome() {
-  $('home-filters').replaceChildren(...filterButtons());
+  drawFilters();
   drawDests();
   const all = board?.list ?? [];
   const p = profile();
