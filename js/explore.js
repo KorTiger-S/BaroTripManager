@@ -3,7 +3,7 @@
 import { account } from './account.js';
 import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
 import { countryOf, coverOf, flagOf } from './country.js';
-import { destOf, destsOf, forMe, hasProfile, matchScore, profileOf, rankDests, SEASONS, seasonOf, similarTo } from './discover.js';
+import { destOf, destsOf, forMe, hasProfile, profileOf, rankDests, similarTo } from './discover.js';
 import { h } from './dom.js';
 import { CATS } from './expenses.js';
 import { readList } from './library.js';
@@ -20,12 +20,11 @@ import { KINDS, addDays, directionsUrl, placeUrl, routeStops } from './trip.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLISHED = 'baro-trip:published'; // 이 기기의 여행 → 공개 번호(초대 링크 번호는 이 기기에만 둔다)
-const PAGE = 6;
+const PAGE = 8;
 const FRESH_MS = 60000;
 
 let app = null;
-const view = { where: 'all', theme: '', dest: '', dmode: 'hot', dall: false, sort: 'hot', query: '', shown: PAGE, rank: 'recent' };
-const DEST_PAGE = 10;
+const view = { where: 'all', theme: '', dest: '', dmode: 'hot', tab: '', query: '', shown: PAGE, rank: 'recent' };
 let board = null; // { list, offline, at }
 let marks = null; // { liked: Set, saved: Set, uid }
 const covers = new Map(); // 공개 번호 → 표지 사진(data URL) 또는 null
@@ -64,11 +63,11 @@ const svgCover = (e) => photoFor(e) ?? `icons/covers/${coverOf(e.country, `${e.t
 
 export function initExplore(deps) {
   app = deps;
-  $('home-sort').onchange = () => { view.sort = $('home-sort').value; view.shown = PAGE; renderHome(); };
   $('home-search').onsubmit = (event) => { event.preventDefault(); $('home-query').blur(); };
   $('home-query').oninput = () => { view.query = $('home-query').value.trim(); view.shown = PAGE; drawHome(); };
   $('pub-more').onclick = () => { view.shown += PAGE; drawHome(); };
   $('home-new').onclick = () => $('new-trip').click();
+  for (const el of document.querySelectorAll('#home .scroll-x')) wheelScroll(el);
   $('publish-themes').replaceChildren(...Object.entries(THEMES).map(([k, name]) => h('label', {},
     h('input', { type: 'checkbox', name: 'themes', value: k }), name)));
 }
@@ -127,7 +126,7 @@ function drawSpotBox(dest) {
   if (!dest) return;
   const spots = SPOTS[dest.key];
   $('spots-title').textContent = `${dest.name} 일정 보관소`;
-  $('spots-note').textContent = `바로트립이 고른 ${dest.name}에서 가 볼 곳 ${spots.length}곳이에요. 내 여행의 일정 보관소에서 '추천 관광지 불러오기'를 누르면 이 목록을 보고 골라 담을 수 있어요.`;
+  $('spots-note').textContent = `바로트립이 고른 가 볼 곳 ${spots.length}곳. 내 여행의 일정 보관소에서 '추천 관광지 불러오기'로 골라 담을 수 있어요.`;
   $('spots-cards').replaceChildren(...spots.map((s) => h('li', {},
     h('b', {}, s.title),
     h('span', { className: `kind kind-${s.kind}` }, KINDS[s.kind]),
@@ -148,20 +147,28 @@ function profile() {
   return profileOf({ trips: readList(), marked });
 }
 
-function drawSorts(p) {
-  const sorts = { ...SORTS, ...(hasProfile(p) ? { match: { name: '나와 비슷한 순' } } : {}) };
-  if (!sorts[view.sort]) view.sort = 'hot';
-  $('home-sort').replaceChildren(...Object.entries(sorts).map(([k, s]) => h('option', { value: k }, s.name)));
-  $('home-sort').value = view.sort;
+// 가로로 넘기는 줄은 마우스 휠로도 넘어가게 한다(PC에서 가로 스크롤 막대를 잡지 않아도 되게).
+function wheelScroll(el) {
+  el.addEventListener('wheel', (event) => {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || el.scrollWidth <= el.clientWidth) return;
+    const end = event.deltaY > 0 ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 : el.scrollLeft <= 0;
+    if (end) return; // 끝까지 갔으면 페이지가 내려가게 둔다
+    event.preventDefault();
+    el.scrollLeft += event.deltaY;
+  }, { passive: false });
 }
 
+// 작은 두세 칸짜리 고르기(여행지 기준, 순위 기간)
+function segButtons(box, items, current, pick) {
+  box.replaceChildren(...items.map(([k, name]) => h('button', {
+    type: 'button', 'aria-pressed': String(current === k), onclick: () => pick(k),
+  }, name)));
+}
+
+// 여행지: 작은 동그라미 사진과 이름만 한 줄로. 누르면 그 여행지의 보관소와 일정만 보인다.
 function drawDests() {
   const now = month();
-  const modes = { hot: '인기 여행지', month: `${now}월에 가기 좋은 곳`, ...Object.fromEntries(Object.entries(SEASONS).map(([k, s]) => [k, s.name])) };
-  $('dest-modes').replaceChildren(...Object.entries(modes).map(([k, name]) => h('button', {
-    type: 'button', 'aria-pressed': String(view.dmode === k),
-    onclick: () => { view.dmode = k; view.dall = false; drawDests(); },
-  }, name)));
+  segButtons($('dest-modes'), [['hot', '인기'], ['month', `${now}월 추천`]], view.dmode, (k) => { view.dmode = k; drawDests(); $('dest-row').scrollLeft = 0; });
   const list = [...(board?.list ?? []), ...PICKS];
   const ranked = rankDests(list, { mode: view.dmode, where: view.where, month: now });
   // 검색어가 여행지·나라 이름에 맞으면 그 여행지만(예: '일본'이면 일본 여행지). 맞는 곳이 없으면 모두.
@@ -171,90 +178,94 @@ function drawDests() {
     return words.every((w) => hay.includes(w));
   }) : [];
   const dests = found.length ? found : ranked;
-  const note = { hot: '공개 일정의 좋아요와 저장이 많은 여행지부터 보여 줍니다.', month: `${now}월에 날씨가 좋고 여행하기 좋은 곳입니다.` };
-  $('dest-note').textContent = note[view.dmode] ?? `${SEASONS[view.dmode].name}에 여행하기 좋은 곳입니다.${seasonOf(now) === view.dmode ? ' 지금 계절이에요.' : ''}`;
-  const chosen = dests.findIndex((d) => d.key === view.dest);
-  const count = view.dall ? dests.length : Math.max(DEST_PAGE, chosen + 1);
-  $('dest-more').hidden = dests.length <= count;
-  $('dest-more').onclick = () => { view.dall = true; drawDests(); };
-  $('dest-row').replaceChildren(...dests.slice(0, count).map((d) => h('li', {},
+  $('dest-row').replaceChildren(...dests.map((d) => h('li', {},
     h('a', {
       href: view.dest === d.key ? '#home' : `#d=${d.key}`, className: 'dest-tile',
-      'aria-current': view.dest === d.key ? 'true' : 'false',
+      'aria-current': view.dest === d.key ? 'true' : 'false', title: d.note,
       onclick: () => { view.sall = false; if (view.dest !== d.key) requestAnimationFrame(() => $('pub-title').scrollIntoView({ behavior: 'smooth', block: 'start' })); },
     },
-    h('img', { src: photoOf(d.key) ?? `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy' }),
-    h('span', { className: 'dest-name' }, d.name, h('span', { className: 'flag', 'aria-hidden': 'true' }, flagOf(d.country))),
-    h('span', { className: 'dest-note' }, d.note),
-    d.count ? h('span', { className: 'dest-count' }, `일정 ${d.count}개`) : null))));
+    h('img', { src: photoOf(d.key) ?? `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy', width: 72, height: 72 }),
+    h('span', { className: 'dest-name' }, d.name)))));
+}
+
+// 일정 탭: 내용이 있는 것만 보인다. 공개 일정이 하나도 없으면 바로트립 추천이 먼저.
+function tripTabs(all, p) {
+  const me = account();
+  const skip = new Set([...all.filter((e) => e.uid === me?.uid).map((e) => e.pid), ...(marks?.saved ?? [])]);
+  const tabs = [];
+  if (all.length) {
+    tabs.push(['hot', '인기', (list) => list.sort((a, b) => SORTS.hot.by(a, b, Date.now()))]);
+    tabs.push(['recent', '최신', (list) => list.sort(SORTS.recent.by)]);
+  }
+  if (hasProfile(p)) tabs.push(['match', '나와 비슷한', (list) => forMe([...list, ...filterBoard(PICKS, view)], p, { skip, limit: 50 })]);
+  if (me && feedOf(all, following()).length) tabs.push(['feed', '팔로우 소식', (list) => feedOf(list, following())]);
+  if (marks?.saved.size && all.some((e) => marks.saved.has(e.pid))) tabs.push(['saved', '저장한 일정', (list) => list.filter((e) => marks.saved.has(e.pid))]);
+  tabs.push(['picks', '바로트립 추천', null]);
+  return tabs;
 }
 
 function drawHome() {
   $('home-filters').replaceChildren(...filterButtons());
   drawDests();
-  const me = account();
   const all = board?.list ?? [];
   const p = profile();
-  drawSorts(p);
-  const by = view.sort === 'match'
-    ? (a, b) => matchScore(b, p) - matchScore(a, p) || SORTS.hot.by(a, b, Date.now())
-    : (a, b) => SORTS[view.sort].by(a, b, Date.now());
-  const shown = filterBoard(all, view).sort(by);
   const dest = destOf(view.dest);
   drawSpotBox(dest);
-  $('pub-title').textContent = dest ? `${dest.name}에 다녀온 여행 일정` : '사람들이 공개한 여행 일정';
+  const tabs = tripTabs(all, p);
+  // 직접 고르기 전에는 목록을 받은 뒤 맨 앞 탭(인기, 공개 일정이 없으면 바로트립 추천)으로 맞춘다.
+  if (!view.tabPicked || !tabs.some(([k]) => k === view.tab)) view.tab = tabs[0][0];
+  // 탭이 하나뿐이면(공개 일정이 아직 없을 때) 탭 줄 없이 제목만
+  $('trip-tabs').hidden = tabs.length < 2;
+  $('trip-tabs').replaceChildren(...tabs.map(([k, name]) => h('button', {
+    type: 'button', 'aria-pressed': String(view.tab === k),
+    onclick: () => { view.tab = k; view.tabPicked = true; view.shown = PAGE; drawHome(); },
+  }, name)));
+  const [, , order] = tabs.find(([k]) => k === view.tab);
+  const shown = order ? order(filterBoard(all, view)) : filterBoard(PICKS, view);
+  $('pub-title').textContent = `${dest ? `${dest.name} ` : ''}${tabs.length < 2 ? '바로트립 추천 일정' : '여행 일정'}`;
   $('dest-clear').hidden = !dest;
-  // 나와 비슷한 일정: 내 것과 이미 저장한 것은 빼고
-  const skip = new Set([...all.filter((e) => e.uid === me?.uid).map((e) => e.pid), ...(marks?.saved ?? [])]);
-  const picked = dest || !hasProfile(p) ? [] : forMe([...all, ...PICKS], p, { skip });
-  $('forme-box').hidden = !picked.length;
-  $('forme-cards').replaceChildren(...picked.map((e) => pubCard(e)));
-  $('pub-cards').replaceChildren(...shown.slice(0, view.shown).map((e) => pubCard(e)));
+  $('pub-cards').replaceChildren(...shown.slice(0, view.shown).map((e) => rowCard(e)));
   $('pub-more').hidden = shown.length <= view.shown;
   const filtered = view.where !== 'all' || view.theme || view.query || dest;
-  $('pub-empty').hidden = !board || all.length > 0 || Boolean(dest);
   $('home-status').textContent = !board ? '공개 일정을 불러오는 중입니다.'
     : board.failed ? '공개 일정을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'
       : board.offline ? '인터넷이 연결되지 않아 마지막으로 받은 목록을 보여 줍니다.'
-        : dest && !shown.length ? `아직 ${dest.name}에 다녀온 공개 일정이 없습니다. 아래 바로트립 추천을 보거나, ${dest.name}에 다녀왔다면 내 일정을 공개해 주세요.`
-          : all.length && !shown.length && filtered ? '이 조건에 맞는 공개 일정이 없습니다. 다른 테마나 검색어로 찾아보세요.' : '';
-  // 바로트립 추천은 같은 조건으로 거른다(없으면 모두).
-  const picks = filterBoard(PICKS, view);
-  $('pick-cards').replaceChildren(...(picks.length ? picks : PICKS).map((e) => pubCard(e)));
-  const saved = marks ? all.filter((e) => marks.saved.has(e.pid)) : [];
-  $('saved-box').hidden = !saved.length;
-  $('saved-cards').replaceChildren(...saved.map((e) => pubCard(e)));
-  const mine = me ? all.filter((e) => e.uid === me.uid) : [];
-  $('mine-box').hidden = !mine.length;
-  $('mine-cards').replaceChildren(...mine.map((e) => pubCard(e)));
+        : shown.length ? ''
+          : dest ? `아직 ${dest.name} 일정이 없어요. 다른 탭을 보거나, 다녀왔다면 내 일정을 공개해 주세요.`
+            : filtered ? '이 조건에 맞는 일정이 없어요. 다른 테마나 검색어로 찾아보세요.' : '';
   drawPeople(all, dest);
 }
 
-// 팔로우 소식과 인기 여행자. 여행지를 고른 동안에는 숨긴다.
+// 인기 여행자. 여행지를 고른 동안에는 숨긴다.
 function drawPeople(all, dest) {
-  const feed = dest || !account() ? [] : feedOf(all, following()).slice(0, 6);
-  $('feed-box').hidden = !feed.length;
-  $('feed-cards').replaceChildren(...feed.map((e) => pubCard(e)));
   const creators = creatorsNow();
   let ranked = rankCreators(all, creators, { recent: view.rank === 'recent' });
   // 이번 달에 공개한 사람이 없으면 전체로 보인다.
   const fallback = view.rank === 'recent' && !ranked.length;
   if (fallback) ranked = rankCreators(all, creators);
   $('creators-box').hidden = Boolean(dest) || !ranked.length;
-  $('rank-modes').replaceChildren(...[['recent', '이번 달'], ['all', '전체']].map(([k, name]) => h('button', {
-    type: 'button', 'aria-pressed': String(view.rank === k),
-    onclick: () => { view.rank = k; drawHome(); },
-  }, name)));
-  $('rank-note').textContent = fallback
-    ? '최근 30일에 공개된 일정이 없어 전체 순위를 보여 줍니다.'
-    : view.rank === 'recent' ? '최근 30일에 공개한 일정이 받은 좋아요·저장과 팔로워를 더해 매겼어요.' : '공개한 일정이 받은 좋아요·저장과 팔로워를 더해 매겼어요.';
+  segButtons($('rank-modes'), [['recent', '이번 달'], ['all', '전체']], view.rank, (k) => { view.rank = k; drawHome(); });
+  $('rank-note').textContent = fallback ? '이번 달에 공개된 일정이 없어 전체 순위를 보여 줘요.' : '';
   $('rank-row').replaceChildren(...ranked.map((c, i) => h('li', {},
-    h('a', { href: `#u=${c.uid}`, className: 'creator-tile' },
+    h('a', { href: `#u=${c.uid}`, className: 'creator-tile', title: `좋아요 ${c.likes} · 팔로워 ${c.followers} · 공개 일정 ${c.trips}개` },
       h('span', { className: `rank-no${i < 3 ? ' top' : ''}` }, String(i + 1)),
-      avatar(c.uid, { size: 64 }),
+      avatar(c.uid, { size: 56 }),
       h('b', {}, c.nick),
-      h('span', { className: 'creator-meta' }, `좋아요 ${c.likes} · 팔로워 ${c.followers}`),
-      h('span', { className: 'creator-meta' }, `공개 일정 ${c.trips}개`)))));
+      h('span', { className: 'creator-meta' }, `좋아요 ${c.likes}`)))));
+}
+
+// 여행 홈의 일정 한 줄: 작은 사진, 제목, 여행지·기간, 작성자와 좋아요. 자세한 일정은 눌러서 본다.
+function rowCard(e) {
+  return h('li', { className: `trip-row${e.curated ? ' curated' : ''}` },
+    coverImg(e),
+    h('div', { className: 'trip-row-body' },
+      h('h3', {}, h('button', { type: 'button', className: 'open', onclick: () => { location.hash = `#p=${e.pid}`; } }, e.title)),
+      h('p', { className: 'trip-row-meta' },
+        h('span', { className: 'flag', 'aria-hidden': 'true' }, flagOf(e.country)), ` ${placeName(e)} · ${nightsText(e.days)}`),
+      h('div', { className: 'trip-row-foot' },
+        e.curated ? h('span', { className: 'pub-author' }, h('img', { src: 'icons/bear.png', alt: '', width: 20, height: 21 }), h('span', {}, e.nick))
+          : h('a', { href: `#u=${e.uid}`, className: 'pub-author' }, avatar(e.uid, { size: 22 }), h('span', {}, authorName(e, creatorsNow()))),
+        markButtons(e))));
 }
 
 function coverImg(e) {
