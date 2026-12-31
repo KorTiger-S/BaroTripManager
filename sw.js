@@ -1,12 +1,12 @@
 // 파일들을 한 묶음으로 내려받아 두고, 화면은 늘 한 묶음의 파일만 쓴다.
 // 새 화면에 예전 스크립트가 섞이면 버튼이 눌리지 않는 일이 생기기 때문이다.
 // VERSION은 FILES 내용의 해시다. 파일을 고친 뒤 npm run stamp로 바꾸지 않으면 기기에 새 버전이 가지 않는다.
-const VERSION = 'abfb8654aa032445';
+const VERSION = 'bbc463dda9d88575';
 const FILES = [
   './', 'css/style.css', 'js/app.js', 'js/trip.js', 'js/seed.js', 'js/weather.js',
   'js/dom.js', 'js/geo.js', 'js/places.js', 'js/eventmap.js', 'js/pan.js', 'js/picker.js',
   'js/config.js', 'js/sync.js', 'js/tree.js', 'js/money.js', 'js/library.js', 'js/country.js', 'js/covers.js', 'js/packing.js', 'js/account.js', 'js/expenses.js', 'js/theme-boot.js',
-  'js/publish.js', 'js/community.js', 'js/picks.js', 'js/explore.js', 'js/discover.js', 'js/spots.js',
+  'js/publish.js', 'js/community.js', 'js/picks.js', 'js/explore.js', 'js/discover.js', 'js/spots.js', 'js/photos.js',
   'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-512.png', 'icons/bear.png',
   'fonts/flags.woff2',
@@ -21,6 +21,9 @@ const FILES = [
 const PREFIX = 'baro-trip-';
 const CACHE = PREFIX + VERSION;
 const FIRST_CACHE = `${PREFIX}v1`; // 묶음으로 쓰기 전의 저장소
+// 여행지 사진(icons/places/)은 모두 합치면 1MB가 넘어 묶음에 넣지 않고, 처음 볼 때 받아 따로 둔다.
+// 버전이 바뀌어도 지우지 않는다. 사진을 바꾸면 파일 이름을 바꾸거나 이 이름의 숫자를 올린다.
+const PHOTOS = 'baro-photos-1';
 const home = self.registration.scope;
 const at = (path) => new URL(path, home).href;
 
@@ -69,6 +72,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(home)) return;
   const path = url.href.slice(home.length).replace(/[?#].*$/, '');
+  if (path.startsWith('icons/places/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(PHOTOS);
+      const hit = await cache.match(at(path));
+      if (hit) return hit;
+      const res = await fetch(request);
+      if (res.ok) cache.put(at(path), res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
   if (path && path !== 'index.html' && !FILES.includes(path)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);

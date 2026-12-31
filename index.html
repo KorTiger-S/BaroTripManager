@@ -164,6 +164,7 @@
       </div>
       <ul id="pick-cards" class="pub-cards"></ul>
     </section>
+    <p class="hint home-credit"><button type="button" id="photo-credits" class="link-btn" aria-haspopup="dialog">여행지 사진 출처</button></p>
     <section id="mine-box" class="home-section" aria-labelledby="mine-title" hidden>
       <div class="section-head"><h2 id="mine-title" class="ico-send">내가 공개한 일정</h2></div>
       <ul id="mine-cards" class="pub-cards"></ul>
@@ -581,6 +582,15 @@
         <button type="button" data-act="cancel" class="quiet">취소</button>
         <button value="save" id="spots-save" class="primary">보관소에 담기</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="credit-dialog" aria-labelledby="credit-heading">
+    <form method="dialog">
+      <h2 id="credit-heading">여행지 사진 출처</h2>
+      <p class="hint">위키미디어 공용(Wikimedia Commons)에서 자유롭게 쓸 수 있도록 허락된 사진을 16:9로 잘라 작게 줄여 썼습니다(그 밖에는 고치지 않았습니다). 사진 이름을 누르면 원본과 자세한 정보를 볼 수 있습니다.</p>
+      <ul id="credit-list" class="credit-list"></ul>
+      <div class="dialog-actions"><button type="button" data-act="cancel" class="primary">닫기</button></div>
     </form>
   </dialog>
 

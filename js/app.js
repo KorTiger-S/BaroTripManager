@@ -28,6 +28,7 @@ import { initExplore, openPublish, publishNote, renderHome, renderPub } from './
 import { forgetMe } from './community.js';
 import { DESTS, destOf, destsOf } from './discover.js';
 import { SPOTS } from './spots.js';
+import { PHOTOS, photoFor } from './photos.js';
 import { defaultPacking, GROUPS, mergeDefaults, readPacking, writePacking } from './packing.js';
 import {
   arrange, countdown, dropTrip, known, mergeLists, newRoomId, onListChange, readList, remember, summary, writeList,
@@ -524,6 +525,19 @@ function openSpots(key = null) {
   });
 }
 $('idea-spots').onclick = () => openSpots();
+
+/* ---------- 여행지 사진 출처 ---------- */
+$('photo-credits').onclick = () => {
+  $('credit-list').replaceChildren(...DESTS.filter((d) => PHOTOS[d.key]).map((d) => {
+    const p = PHOTOS[d.key];
+    return h('li', {},
+      h('b', {}, d.name),
+      h('span', {}, ' · ', h('a', { href: p.page, target: '_blank', rel: 'noopener' }, p.title.replace(/^File:/, '')),
+        p.author ? ` · ${p.author}` : '', ' · ',
+        p.licenseUrl ? h('a', { href: p.licenseUrl, target: '_blank', rel: 'noopener' }, p.license) : p.license));
+  }));
+  openDialog('credit-dialog', {}, {});
+};
 
 /* 보관소 끌어다 놓기(마우스가 있는 PC). 일정 카드에 놓으면 그 자리에, 날짜 탭에 놓으면 그날 맨 끝에 넣는다.
    놓을 때는 시간을 알 수 없으므로 '시간 미정'으로 넣고, 바로 앞 항목 뒤에 붙어 있게 한다. */
@@ -1341,7 +1355,8 @@ const currentCoverTrip = () => ({ id: room?.id ?? 'local', local: !room });
 function renderCoverEdit() {
   const photo = coverPhoto(currentCoverTrip().id);
   const country = countryOf(trip);
-  $('cover-preview').src = photo ?? `icons/covers/${coverOf(country.code, `${trip.title} ${trip.spot?.name ?? ''}`)}.svg`;
+  $('cover-preview').src = photo ?? photoFor({ country: country.code, city: trip.spot?.name ?? '', title: trip.title })
+    ?? `icons/covers/${coverOf(country.code, `${trip.title} ${trip.spot?.name ?? ''}`)}.svg`;
   $('cover-change').textContent = photo ? '사진 바꾸기' : '사진 넣기';
   $('cover-reset').hidden = !photo;
 }
@@ -2014,7 +2029,8 @@ function tripCard(t) {
   const place = t.place || country.name.replace(/\(.*\)/, '');
   return h('li', { className: `trip-card${t.current ? ' current' : ''}${t.past ? ' past' : ''}` },
     h('div', { className: 'cover' },
-      h('img', { src: photo ?? `icons/covers/${coverOf(t.country ?? country.code, `${t.title} ${t.place ?? ''}`)}.svg`, alt: '', loading: 'lazy' }),
+      h('img', { src: photo ?? photoFor({ country: t.country ?? country.code, city: t.place ?? '', title: t.title })
+        ?? `icons/covers/${coverOf(t.country ?? country.code, `${t.title} ${t.place ?? ''}`)}.svg`, alt: '', loading: 'lazy' }),
       h('span', { className: `cover-badge ${t.local ? 'ico-device' : 'ico-send'}` }, kind),
       cardFacesOf(t)),
     h('div', { className: 'card-body' },

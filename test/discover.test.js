@@ -83,3 +83,17 @@ test('여행지마다 일정 보관소(추천 장소)가 있다', async () => {
   }
   assert.deepEqual(Object.keys(SPOTS).sort(), DESTS.map((d) => d.key).sort());
 });
+
+test('여행지 사진: 여행지마다 하나씩, 파일과 출처가 있다', async () => {
+  const { PHOTOS } = await import('../js/photos.js');
+  const { readFile } = await import('node:fs/promises');
+  for (const d of DESTS) {
+    const p = PHOTOS[d.key];
+    assert.ok(p, `${d.key} 사진 없음`);
+    assert.ok(p.author && p.license && p.page.startsWith('https://commons.wikimedia.org/wiki/File:'), d.key);
+    assert.ok(p.licenseUrl || /퍼블릭 도메인/.test(p.license), `${d.key} 라이선스 주소 없음`);
+    const file = await readFile(new URL(`../icons/places/${d.key}.webp`, import.meta.url));
+    assert.ok(file.length > 5000 && file.length < 90000, `${d.key}.webp 크기 ${file.length}`);
+  }
+  assert.deepEqual(Object.keys(PHOTOS).filter((k) => !DESTS.some((d) => d.key === k)), []);
+});

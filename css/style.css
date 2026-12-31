@@ -1421,3 +1421,9 @@ noscript { display: block; padding: 24px var(--pad); }
 @media (max-width: 719px) { .spot-cards.short li:nth-child(n+5) { display: none; } }
 @media (min-width: 720px) { #spots-all { display: none; } }
 .spots-actions .primary { display: inline-flex; align-items: center; gap: 8px; }
+
+/* 여행지 사진 출처 */
+.home-credit { margin-top: 18px; text-align: right; }
+.credit-list { display: grid; gap: 8px; margin: 6px 0 10px; font-size: .875rem; }
+.credit-list li { overflow-wrap: anywhere; }
+.credit-list a { color: var(--link); }

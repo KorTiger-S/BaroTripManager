@@ -72,6 +72,7 @@ API 키가 필요 없는 삽입 주소(`maps?output=embed`)를 씁니다. 구글
 ## 개발
 
 - **나라 깃발 글꼴**. 윈도에는 깃발 그림 글자가 없어 🇰🇷가 "KR"처럼 보이므로 `fonts/flags.woff2`(9KB)를 씁니다. [Twemoji](https://github.com/twitter/twemoji)의 깃발 그림(CC-BY 4.0)을 담은 [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill)의 글꼴(MIT)에서 `js/country.js`의 나라만 남긴 것입니다. 나라를 더하면 같은 방법(fontTools로 그 나라 깃발 리거처만 남기기)으로 다시 만듭니다.
+- **여행지 사진**. `icons/places/<여행지 키>.webp`(640×360, 모두 1.4MB)는 [위키미디어 공용](https://commons.wikimedia.org/)에서 퍼블릭 도메인·CC0·CC BY·CC BY-SA·공공누리 제1유형인 사진만 골라 16:9로 잘라 줄인 것입니다. 출처(파일·작가·라이선스)는 `js/photos.js`에 있고 여행 홈 아래 '여행지 사진 출처'에 보입니다. 사진은 오프라인 묶음에 넣지 않고 처음 볼 때 따로 저장합니다(`sw.js`의 `PHOTOS`). 여행지를 더하면 사진과 출처도 함께 더해야 테스트가 통과합니다. 야간 조명처럼 사진 속 대상에 따로 저작권이 있는 사진(예: 에펠탑 야경)은 쓰지 않습니다.
 
 빌드 과정과 외부 라이브러리가 없습니다.
 

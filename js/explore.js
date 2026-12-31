@@ -8,6 +8,7 @@ import { h } from './dom.js';
 import { CATS } from './expenses.js';
 import { readList } from './library.js';
 import { SPOTS } from './spots.js';
+import { photoFor, photoOf } from './photos.js';
 import { formatNumber } from './money.js';
 import { pickOf, PICKS } from './picks.js';
 import {
@@ -57,7 +58,8 @@ const ago = (at) => {
   return `${new Date(at).getFullYear()}.${new Date(at).getMonth() + 1} 공개`;
 };
 const placeName = (e) => e.city || countryOf(e).name.replace(/\(.*\)/, '');
-const svgCover = (e) => `icons/covers/${coverOf(e.country, `${e.title} ${e.city}`)}.svg`;
+// 표지: 작성자가 올린 사진이 없으면 다녀온 여행지의 사진, 그것도 없으면 그림
+const svgCover = (e) => photoFor(e) ?? `icons/covers/${coverOf(e.country, `${e.title} ${e.city}`)}.svg`;
 
 export function initExplore(deps) {
   app = deps;
@@ -178,7 +180,7 @@ function drawDests() {
       'aria-current': view.dest === d.key ? 'true' : 'false',
       onclick: () => { view.sall = false; if (view.dest !== d.key) requestAnimationFrame(() => $('pub-title').scrollIntoView({ behavior: 'smooth', block: 'start' })); },
     },
-    h('img', { src: `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy' }),
+    h('img', { src: photoOf(d.key) ?? `icons/covers/${coverOf(d.country, d.name)}.svg`, alt: '', loading: 'lazy' }),
     h('span', { className: 'dest-name' }, d.name, h('span', { className: 'flag', 'aria-hidden': 'true' }, flagOf(d.country))),
     h('span', { className: 'dest-note' }, d.note),
     d.count ? h('span', { className: 'dest-count' }, `일정 ${d.count}개`) : null))));
