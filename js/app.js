@@ -12,7 +12,7 @@ import { locate, lookUp, retryFailed } from './places.js';
 import { loadForecast } from './weather.js';
 import { cachedRate, formatNumber, loadRate, myRate, parseAmount, setMyRate, toWon } from './money.js';
 import {
-  COUNTRIES, countryOf, coverOf, flagOf, guessCountry, guessPlace, needsMoney, shortAmount,
+  COUNTRIES, countryOf, coverOf, flagOf, guessCountry, guessPlace, needsMoney, quickAmounts, shortAmount, zoneOf,
 } from './country.js';
 import { describeChange } from './tree.js';
 import {
@@ -40,7 +40,8 @@ const STORE = 'baro-trip:v1';
 const RESUME = 'baro-trip:day';
 const FOLD = 'baro-trip:fold:';
 // 오늘이 며칠인지는 여행하는 나라의 시간으로 본다.
-const zone = () => countryOf(trip).zone;
+// 이 여행의 현지 시간대(시간대가 여럿인 나라는 도시에 따라)
+const zone = () => zoneOf(trip);
 const $ = (id) => document.getElementById(id);
 
 function readSaved() {
@@ -1015,12 +1016,8 @@ function renderCountry() {
   $('money-heading').textContent = title;
   $('money-name').textContent = c.unit;
   $('money-unit').textContent = unitOf(c);
-  $('money-yen').placeholder = `예: ${formatNumber(c.quick[1] ?? 100)}`;
   $('money-rate-label').textContent = `환율(${c.per === 1 ? '1' : formatNumber(c.per)}${unitOf(c)}당 원)`;
-  $('money-quick').replaceChildren(...c.quick.map((n) => h('button', {
-    type: 'button', className: 'quiet',
-    onclick: () => { $('money-yen').value = formatNumber(n); showWon(); },
-  }, shortAmount(n))));
+  drawQuick();
   $('money-yen').value = '';
   showMoneyCard();
   if (!needsMoney(c)) return;
@@ -1028,6 +1025,7 @@ function renderCountry() {
   loadRate(cur).then((got) => {
     if (!got || money.cur !== cur) return;
     money.fetched = got;
+    drawQuick();
     showMoneyCard();
     if ($('money-dialog').open && document.activeElement !== $('money-rate')) showRate();
   });
@@ -1035,6 +1033,16 @@ function renderCountry() {
 
 // 환율 입력칸 값: 나라마다 정한 단위당 원
 const perUnit = () => (myRate(money.cur) ?? (money.fetched ? money.fetched.rate * moneyCountry().per : null));
+// 빠른 금액: 자주 가는 나라는 정해 둔 금액, 그 밖의 나라는 환율로 1만·5만·10만·50만 원쯤 되는 금액
+const quickNow = () => quickAmounts(moneyCountry(), (perUnit() ?? 0) / moneyCountry().per);
+function drawQuick() {
+  const quick = quickNow();
+  $('money-yen').placeholder = `예: ${formatNumber(quick[1] ?? 100)}`;
+  $('money-quick').replaceChildren(...quick.map((n) => h('button', {
+    type: 'button', className: 'quiet',
+    onclick: () => { $('money-yen').value = formatNumber(n); showWon(); },
+  }, shortAmount(n))));
+}
 
 function showWon() {
   const amount = parseAmount($('money-yen').value);
@@ -1060,7 +1068,8 @@ function showRate() {
 // 카드에는 자주 쓰는 금액이 몇 원인지 보인다. 누르면 계산기가 열린다.
 function showMoneyCard() {
   const c = moneyCountry();
-  const sample = c.quick[2] ?? c.quick[0] ?? 1;
+  const quick = quickNow();
+  const sample = quick[2] ?? quick[0] ?? 1;
   const value = perUnit();
   $('money-card-amount').textContent = `${formatNumber(sample)}${c.unit}`;
   $('money-card-won').textContent = value ? `약 ${formatNumber(toWon(sample, value / c.per))}원` : '계산기 열기';
@@ -1153,6 +1162,7 @@ function openDialog(id, values, { onSave, onDelete, onClose, check }) {
   };
   form.oninput = () => { error.textContent = ''; };
   form.onchange = form.oninput;
+  resetCountries(form);
   for (const [name, value] of Object.entries(values)) {
     if (typeof value === 'boolean') form.elements[name].checked = value;
     else form.elements[name].value = value;
@@ -1348,8 +1358,45 @@ $('edit-day').onclick = () => {
 };
 
 // 나라 고르기 칸. 고른 값은 일정에 저장되어 일행에게도 같게 보인다.
-for (const select of document.querySelectorAll('select[name=country]')) {
-  select.replaceChildren(...COUNTRIES.map((c) => new Option(`${c.name} (${c.currency === 'KRW' ? '환율 없음' : c.unit})`, c.code)));
+// 나라가 200곳이 넘어 옆에 찾기 칸을 둔다. 나라·도시·돈 이름을 치면 맞는 나라만 남기고, 지금 것이 없으면 첫째를 고른다.
+const countryLabel = (c) => `${c.name} (${c.currency === 'KRW' ? '환율 없음' : c.unit})`;
+const squash = (text) => String(text).toLowerCase().replace(/\s+/g, '');
+function fillCountries(field, query = '') {
+  const select = field.querySelector('select');
+  const hint = field.querySelector('.country-hint');
+  const q = squash(query);
+  const keep = select.value;
+  const opt = (c) => new Option(countryLabel(c), c.code);
+  const found = q ? COUNTRIES.filter((c) => [c.name, ...c.cities, c.unit, c.currency].some((n) => squash(n).includes(q))) : [];
+  hint.textContent = !q ? '' : found.length ? `${found.length}곳을 찾았습니다.` : '맞는 나라가 없습니다. 다른 이름으로 찾아보세요.';
+  if (q && !found.length) return;
+  select.replaceChildren(...(q ? found.map(opt) : [
+    h('optgroup', { label: '자주 가는 나라' }, ...COUNTRIES.filter((c) => c.often).map(opt)),
+    h('optgroup', { label: '모든 나라 (가나다순)' }, ...COUNTRIES.filter((c) => !c.often).map(opt)),
+  ]));
+  select.value = keep;
+  if (!select.value && found.length) {
+    select.value = found[0].code;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+for (const field of document.querySelectorAll('.country-field')) {
+  const search = field.querySelector('.country-search');
+  fillCountries(field);
+  search.oninput = () => fillCountries(field, search.value);
+  // 찾기 칸에서 엔터를 눌러도 창이 저장되지 않게, 고른 나라 목록으로 옮겨 간다.
+  search.onkeydown = (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    field.querySelector('select').focus();
+  };
+}
+// 창을 열 때마다 찾기 칸을 비워 모든 나라가 다시 보이게 한다(값을 넣기 전에).
+function resetCountries(form) {
+  for (const field of form.querySelectorAll('.country-field')) {
+    field.querySelector('.country-search').value = '';
+    fillCountries(field);
+  }
 }
 
 // 여행 정보 수정 창의 표지 사진: 지금 보는 여행의 표지를 바로 바꾼다.
@@ -2365,7 +2412,8 @@ function openNewTrip({ title: name = '', country: where = 'JP', dest = null } = 
   form.elements.country.onchange = () => { picked = true; };
   form.elements.title.oninput = () => {
     const guess = guessCountry(form.elements.title.value);
-    if (!picked && guess) form.elements.country.value = guess;
+    // 찾기 칸에 나라를 찾는 중이면 그대로 둔다.
+    if (!picked && guess && !form.querySelector('.country-search').value) form.elements.country.value = guess;
   };
   openDialog('new-trip-dialog', { title: name, start: addDays(nowIn(zone()).date, 30), count: 3, country: where }, {
     onSave({ title, start, count, country }) {

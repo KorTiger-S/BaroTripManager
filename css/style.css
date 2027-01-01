@@ -1093,6 +1093,13 @@ dialog label > * { font-size: 1rem; font-weight: 400; }
 dialog .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; font-weight: 400; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--sign); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* 나라 고르기: 찾기 칸 + 목록. 좁은 화면에서는 위아래로 */
+.country-field { display: grid; gap: 4px; }
+.country-field > label { font-size: .875rem; font-weight: 600; }
+.country-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.country-pick > * { min-width: 0; }
+.country-hint:empty { display: none; }
+@media (max-width: 480px) { .country-pick { grid-template-columns: 1fr; } }
 /* 시간: 오전/오후 단추(오전 먼저)와 숫자로 적는 칸 */
 #item-dialog .row { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 520px) { #item-dialog .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }

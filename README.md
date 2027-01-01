@@ -31,7 +31,7 @@
 - 일정에 붙이는 **참고 그림**. 공유 일정의 `images/번호`에 그림을 넣고 일정의 `image`에 그 번호를 적으면 링크가 생깁니다. 공유 일정에서만 보이고, 화면에서 올리는 기능은 아직 없습니다.
 - **의견 보내기**. PC 왼쪽 메뉴, 휴대폰 더보기, 화면 맨 아래의 **의견 보내기**에서 종류(기능 제안·불편한 점·기타)와 내용(1,000자까지)을 보냅니다. 이름·연락처·계정은 보내지 않습니다. 서버의 `feedback`에 쌓이며, 규칙상 새로 쓰기만 되고 앱에서는 아무도 읽거나 고칠 수 없습니다. 보낸 의견은 Firebase 콘솔의 Realtime Database → 데이터 → `feedback`에서 봅니다.
 - 일본 면세(2026년 11월부터의 환급 방식) 안내 팝업. 내용은 `index.html`의 `#tax-dialog`에 있습니다.
-- **나라별 환율 계산기**. 새 여행 만들기나 여행 정보 수정에서 **나라**를 고르면 그 나라 돈(엔, 동, 바트, 달러, 유로 등)을 원화로 바꾸는 계산기가 됩니다. 여행 이름에 '다낭', '오사카' 같은 도시 이름이 있으면 나라를 미리 골라 둡니다. 나라를 정하지 않은 예전 일정은 일본(엔화)으로 보고, 국내 여행은 계산기를 감춥니다. 일본 면세 안내는 일본 여행에서만 보이고, '오늘'과 D-day는 그 나라 시간으로 셉니다. 날짜 탭 오른쪽의 통화 기호 단추로 열고, 화면을 내려도 늘 보입니다. 환율은 [Frankfurter](https://frankfurter.dev/)(유럽중앙은행 기준값)에서 받고, 안 되면 [ExchangeRate-API](https://www.exchangerate-api.com/docs/free)에서 받습니다. Frankfurter에 없는 통화(베트남 동, 대만 달러 등)는 ExchangeRate-API에서 받습니다. 인터넷이 없으면 마지막으로 받은 환율을 쓰고, 카드 환율처럼 직접 적은 값도 통화마다 기억합니다.
+- **나라별 환율 계산기**. 새 여행 만들기나 여행 정보 수정에서 **나라**를 고르면 그 나라 돈(엔, 동, 바트, 달러, 유로 등)을 원화로 바꾸는 계산기가 됩니다. 나라는 전 세계 241곳이고, 목록 맨 위에 자주 가는 나라 23곳, 그 아래에 나머지가 가나다순으로 있습니다. 옆의 **찾기** 칸에 나라·도시·돈 이름(예: 체코, 프라하, 코루나)을 치면 맞는 나라만 남습니다. 여행 이름에 '다낭', '오사카', '프라하' 같은 도시 이름이 있으면 나라를 미리 골라 둡니다. 자주 가는 나라의 빠른 금액(1천 엔, 5만 동 등)은 손으로 정했고, 그 밖의 나라는 환율로 1만·5만·10만·50만 원쯤 되는 금액을 만듭니다. 나라를 정하지 않은 예전 일정은 일본(엔화)으로 보고, 국내 여행은 계산기를 감춥니다. 일본 면세 안내는 일본 여행에서만 보이고, '오늘'과 D-day는 그 나라 시간으로 셉니다. 미국, 캐나다, 호주, 인도네시아, 러시아, 멕시코, 브라질처럼 시간대가 여럿인 나라는 여행 이름이나 날씨 장소의 도시(하와이, 뉴욕, 케언즈, 발리, 블라디보스토크 등)로, 없으면 날씨 장소의 경도로 시간대를 고릅니다. 날짜 탭 오른쪽의 통화 기호 단추로 열고, 화면을 내려도 늘 보입니다. 환율은 [Frankfurter](https://frankfurter.dev/)(유럽중앙은행 기준값)에서 받고, 안 되면 [ExchangeRate-API](https://www.exchangerate-api.com/docs/free)에서 받습니다. Frankfurter에 없는 통화(베트남 동, 대만 달러 등)는 ExchangeRate-API에서 받습니다. 인터넷이 없으면 마지막으로 받은 환율을 쓰고, 카드 환율처럼 직접 적은 값도 통화마다 기억합니다.
 - 날짜별 나하 예보([Open-Meteo](https://open-meteo.com/))
 - 공유 링크나 JSON 파일로 일정 보내기
 - 한 번 연 뒤에는 인터넷 없이도 열기
@@ -73,7 +73,7 @@ API 키가 필요 없는 삽입 주소(`maps?output=embed`)를 씁니다. 구글
 
 ## 개발
 
-- **나라 깃발 글꼴**. 윈도에는 깃발 그림 글자가 없어 🇰🇷가 "KR"처럼 보이므로 `fonts/flags.woff2`(9KB)를 씁니다. [Twemoji](https://github.com/twitter/twemoji)의 깃발 그림(CC-BY 4.0)을 담은 [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill)의 글꼴(MIT)에서 `js/country.js`의 나라만 남긴 것입니다. 나라를 더하면 같은 방법(fontTools로 그 나라 깃발 리거처만 남기기)으로 다시 만듭니다.
+- **나라 깃발 글꼴**. 윈도에는 깃발 그림 글자가 없어 🇰🇷가 "KR"처럼 보이므로 `fonts/flags.woff2`(68KB, 깃발이 화면에 나올 때만 받음)를 씁니다. [Twemoji](https://github.com/twitter/twemoji)의 깃발 그림(CC-BY 4.0)을 담은 [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill)의 글꼴(MIT)에서 `js/country.js`의 나라만 남긴 것입니다. 나라를 더하면 `tools/make-flags.py`(fontTools로 그 나라 깃발 리거처만 남기기)로 다시 만듭니다.
 - **여행지 사진**. `icons/places/<여행지 키>.webp`(640×360, 모두 1.4MB)는 [위키미디어 공용](https://commons.wikimedia.org/)에서 퍼블릭 도메인·CC0·CC BY·CC BY-SA·공공누리 제1유형인 사진만 골라 16:9로 잘라 줄인 것입니다. 출처(파일·작가·라이선스)는 `js/photos.js`에 있고 여행 홈 아래 '여행지 사진 출처'에 보입니다. 사진은 오프라인 묶음에 넣지 않고 처음 볼 때 따로 저장합니다(`sw.js`의 `PHOTOS`). 여행지를 더하면 사진과 출처도 함께 더해야 테스트가 통과합니다. 야간 조명처럼 사진 속 대상에 따로 저작권이 있는 사진(예: 에펠탑 야경)은 쓰지 않습니다.
 
 빌드 과정과 외부 라이브러리가 없습니다.
@@ -90,7 +90,8 @@ npm test        # Node.js 20 이상
 | `js/trip.js` | 일정 데이터 검증, 정렬, 공유 링크 |
 | `js/weather.js` | 예보 |
 | `js/money.js` | 환율 계산기, 환율 받기 |
-| `js/country.js` | 나라 목록(통화, 시간대, 도시 이름) |
+| `js/country.js` | 나라 목록(자주 가는 나라의 통화·시간대·도시 이름, 시간대가 여럿인 나라의 도시별 시간대, 빠른 금액) |
+| `js/world.js` | 전 세계 나라의 한글 이름·통화·시간대. `tools/make-world.mjs`로 만든 파일([countries-and-timezones](https://github.com/manuelmhtr/countries-and-timezones), [country-to-currency](https://github.com/thiagodp/country-to-currency), 둘 다 MIT, 한글 이름은 CLDR) |
 | `js/geo.js`, `js/eventmap.js`, `js/pan.js` | 번호 지도와 끌기, 확대 |
 | `js/places.js`, `js/picker.js` | 장소 검색, 위치 고르기 |
 | `js/sync.js`, `js/tree.js` | 함께 고치기 |
