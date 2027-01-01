@@ -112,18 +112,19 @@ export async function renderHome() {
 function drawFilters() {
   segButtons($('home-where'), [['all', '전체'], ['home', '국내'], ['abroad', '해외']], view.where, (k) => { view.where = k; view.shown = PAGE; drawHome(); });
   const box = $('home-themes');
+  // 맨 앞의 '모든 테마'는 테마를 고르지 않은 상태(국내·해외의 '전체'와 짝). 고른 테마를 다시 눌러도 풀린다.
   const chip = ([k, name]) => h('button', {
-    type: 'button', className: 'theme-chip', 'aria-pressed': String(view.theme === k),
+    type: 'button', className: `theme-chip${k ? '' : ' all-themes'}`, 'aria-pressed': String(view.theme === k),
     onclick: () => { view.theme = view.theme === k ? '' : k; view.shown = PAGE; drawHome(); },
   }, name);
-  const all = Object.entries(THEMES);
+  const all = [['', '모든 테마'], ...Object.entries(THEMES)];
   box.classList.toggle('open', view.themesOpen);
   box.replaceChildren(...all.map(chip));
   fitThemes();
 }
 
 // 접혀 있을 때: 첫 줄에 들어가지 않는 테마는 가리고(누를 수 없게) '테마 더보기'를 보인다.
-// 고른 테마가 가려지면 맨 앞으로 옮겨 늘 보이게 한다.
+// 고른 테마가 가려지면 '모든 테마' 바로 뒤로 옮겨 늘 보이게 한다.
 function fitThemes() {
   const box = $('home-themes');
   const toggle = $('themes-toggle');
@@ -133,7 +134,7 @@ function fitThemes() {
   const over = () => [...box.children].filter((b) => b.offsetTop > top + 4);
   if (!view.themesOpen) {
     const picked = [...box.children].find((b) => b.getAttribute('aria-pressed') === 'true');
-    if (picked && over().includes(picked)) box.prepend(picked);
+    if (picked && over().includes(picked)) box.firstElementChild.after(picked); // '모든 테마' 바로 뒤
   }
   const hidden = over();
   toggle.hidden = !hidden.length && !view.themesOpen;
