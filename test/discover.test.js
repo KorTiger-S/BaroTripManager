@@ -97,3 +97,10 @@ test('여행지 사진: 여행지마다 하나씩, 파일과 출처가 있다', 
   }
   assert.deepEqual(Object.keys(PHOTOS).filter((k) => !DESTS.some((d) => d.key === k)), []);
 });
+
+test('서울과 제주는 매달 추천에 들어간다', () => {
+  for (let m = 1; m <= 12; m += 1) {
+    const names = rankDests([], { mode: 'month', month: m }).map((d) => d.key);
+    assert.ok(names.includes('seoul') && names.includes('jeju'), `${m}월`);
+  }
+});
