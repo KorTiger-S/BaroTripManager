@@ -318,18 +318,19 @@ function coverImg(e) {
   return img;
 }
 
-function markButtons(e, big = false) {
+// hero: 자세히 보기 사진 오른쪽 위에 얹는 아이콘 단추(숫자만 곁들임)
+function markButtons(e, hero = false) {
   const liked = marks?.liked.has(e.pid);
   const saved = marks?.saved.has(e.pid);
-  return h('div', { className: `marks${big ? ' big' : ''}` },
+  return h('div', { className: `marks${hero ? ' hero' : ''}` },
     h('button', {
       type: 'button', className: `mark like${liked ? ' on' : ''}`, 'aria-pressed': String(Boolean(liked)),
-      'aria-label': `좋아요 ${e.likes}`, onclick: (event) => { event.stopPropagation(); toggle('liked', e); },
-    }, big ? `좋아요 ${e.likes}` : String(e.likes)),
+      'aria-label': `좋아요 ${e.likes}`, title: liked ? '좋아요 취소' : '좋아요', onclick: (event) => { event.stopPropagation(); toggle('liked', e); },
+    }, String(e.likes)),
     h('button', {
       type: 'button', className: `mark save${saved ? ' on' : ''}`, 'aria-pressed': String(Boolean(saved)),
-      'aria-label': `저장 ${e.saves}`, onclick: (event) => { event.stopPropagation(); toggle('saved', e); },
-    }, big ? `저장 ${e.saves}` : String(e.saves)));
+      'aria-label': `저장 ${e.saves}`, title: saved ? '저장 취소' : '저장', onclick: (event) => { event.stopPropagation(); toggle('saved', e); },
+    }, String(e.saves)));
 }
 
 function pubCard(e) {
@@ -433,6 +434,10 @@ function drawPub(e, plan) {
     h('a', { href: '#home', className: 'back ico-prev' }, '여행 홈'),
     h('div', { className: 'pub-hero' },
       coverImg(e),
+      // 좋아요·저장·공유는 사진 오른쪽 위의 아이콘 단추로
+      h('div', { className: 'pub-hero-actions' },
+        markButtons(e, true),
+        h('button', { type: 'button', className: 'hero-btn ico-share', 'aria-label': '공유', title: '공유', onclick: () => sharePub(e) })),
       h('div', { className: 'pub-hero-text' },
         h('p', { className: 'pub-where' }, `${flagOf(e.country)} ${countryOf(e).name.replace(/\(.*\)/, '')} · ${placeName(e)} · ${nightsText(e.days)}`),
         h('h1', { id: 'pub-name', tabIndex: -1 }, e.title),
@@ -440,8 +445,6 @@ function drawPub(e, plan) {
     e.curated ? null : authorBox(e),
     h('div', { className: 'pub-actions' },
       h('button', { type: 'button', className: 'primary ico-down', onclick: () => openImport(e, plan) }, '일정 가져오기'),
-      markButtons(e, true),
-      h('button', { type: 'button', className: 'quiet ico-share', onclick: () => sharePub(e) }, '공유'),
       !e.curated && !mine ? h('button', { type: 'button', className: 'text-btn', onclick: () => openReport(e) }, '신고') : null,
       mine ? h('button', { type: 'button', className: 'danger', onclick: () => takeDown(e) }, '공개 내리기') : null),
     e.themes.length || destsOf(e).length ? h('div', { className: 'chips' },

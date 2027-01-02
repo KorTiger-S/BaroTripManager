@@ -1338,8 +1338,20 @@ noscript { display: block; padding: 24px var(--pad); }
 .mark.save { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 3h12v18l-6-4-6 4z%22/%3E%3C/svg%3E"); }
 .mark.save.on { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22black%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 3h12v18l-6-4-6 4z%22/%3E%3C/svg%3E"); color: var(--link); }
 .mark:hover { background: var(--tint); }
-.marks.big .mark { min-height: 44px; padding: 0 16px; border-color: var(--line); background: var(--card); color: var(--ink); }
-.marks.big .mark.like.on { color: #e5484d; }
+/* 자세히 보기: 사진 오른쪽 위의 동그란 아이콘 단추(밝은 유리, 테마와 상관없이 같은 색) */
+.pub-hero-actions { position: absolute; top: 14px; right: 14px; z-index: 2; display: flex; gap: 8px; }
+.marks.hero { gap: 8px; }
+.marks.hero .mark, .hero-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: rgb(255 255 255 / .9); color: #1f2a3d;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 12px rgb(0 0 0 / .2); font-size: .9375rem; font-weight: 800;
+}
+.hero-btn { padding: 0; }
+.marks.hero .mark::before, .hero-btn::before { width: 20px; height: 20px; }
+.marks.hero .mark:hover, .hero-btn:hover { background: #fff; }
+.marks.hero .mark.like.on { color: #e5484d; }
+.marks.hero .mark.save.on { color: #1b64da; }
+@media (max-width: 480px) { .pub-hero-actions { top: 10px; right: 10px; gap: 6px; } .marks.hero { gap: 6px; } .marks.hero .mark { padding: 0 12px; } }
 .pub-more { display: block; margin: 16px auto 0; }
 .pub-more[hidden] { display: none; }
 
