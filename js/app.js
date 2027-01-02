@@ -2396,9 +2396,19 @@ for (const b of $('list-filters').children) {
 // 정렬은 단추 하나로 번갈아 바꾼다(휴대폰에서 거르기 단추와 한 줄에 들어가게).
 $('list-sort').onclick = () => { listView.sort = listView.sort === 'recent' ? 'date' : 'recent'; renderList(); };
 $('past-more').onclick = () => { listView.allPast = true; renderList(); };
-// 메뉴 밖을 누르면 열린 더보기 메뉴를 닫는다.
+// 더보기 메뉴는 하나만 열린다. 메뉴 밖을 누르거나, 메뉴에서 하나를 고르거나, Esc를 누르면 닫는다.
+const openMenus = () => document.querySelectorAll('.my-trip details.more[open]');
 document.addEventListener('click', (event) => {
-  for (const d of document.querySelectorAll('.trip-card details.more[open]')) if (!d.contains(event.target)) d.open = false;
+  const picked = event.target.closest('.more-menu button');
+  for (const d of openMenus()) if (!d.contains(event.target) || picked) d.open = false;
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  for (const d of openMenus()) {
+    const inside = d.contains(document.activeElement);
+    d.open = false;
+    if (inside) d.querySelector('summary').focus();
+  }
 });
 
 
