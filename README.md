@@ -92,6 +92,7 @@ npm test        # Node.js 20 이상
 | `js/money.js` | 환율 받기·저장, 금액 읽기 |
 | `js/calculator.js` | 환율 계산기 화면(통화 단추, 일정 보관소 아래 카드, 계산기 창) |
 | `js/triplist.js` | 내 여행 목록 화면(여행 카드, 국내·해외 거르기, 정렬, 다가오는·지난 여행, 카드 더보기 메뉴) |
+| `js/expenseview.js` | 여행 경비 화면(총액·분류·사람별 정산·보낼 돈·지출 목록, 지출 추가·수정 창, 정산 결과 보내기) |
 | `js/country.js` | 나라 목록(자주 가는 나라의 통화·시간대·도시 이름, 시간대가 여럿인 나라의 도시별 시간대, 빠른 금액) |
 | `js/world.js` | 전 세계 나라의 한글 이름·통화·시간대. `tools/make-world.mjs`로 만든 파일([countries-and-timezones](https://github.com/manuelmhtr/countries-and-timezones), [country-to-currency](https://github.com/thiagodp/country-to-currency), 둘 다 MIT, 한글 이름은 CLDR) |
 | `js/geo.js`, `js/eventmap.js`, `js/pan.js` | 번호 지도와 끌기, 확대 |
