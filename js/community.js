@@ -39,30 +39,31 @@ async function patch(changes, token) {
   return true;
 }
 
-// 공개 일정 목록. 인터넷이 안 되면 마지막으로 받은 목록을 쓴다.
-export async function loadBoard() {
+// 서버에서 받아 이 기기에도 적어 둔다. 인터넷이 안 되면 마지막으로 적어 둔 값을 쓰고(offline: true),
+// 그것도 없으면 받을 때의 오류를 그대로 던진다.
+async function fetchCached(path, key) {
   try {
-    const raw = await getJson('/publicMeta');
-    try { localStorage.setItem(BOARD, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
-    return { list: normalizeBoard(raw), offline: false };
+    const raw = await getJson(path);
+    try { localStorage.setItem(key, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
+    return { raw, offline: false };
   } catch (error) {
     let cached = null;
-    try { cached = JSON.parse(localStorage.getItem(BOARD)); } catch { /* 없음 */ }
+    try { cached = JSON.parse(localStorage.getItem(key)); } catch { /* 없음 */ }
     if (!cached) throw error;
-    return { list: normalizeBoard(cached), offline: true };
+    return { raw: cached, offline: true };
   }
+}
+
+// 공개 일정 목록. 인터넷이 안 되면 마지막으로 받은 목록을 쓴다.
+export async function loadBoard() {
+  const { raw, offline } = await fetchCached('/publicMeta', BOARD);
+  return { list: normalizeBoard(raw), offline };
 }
 
 // 바로트립 추천 일정(pick-…)의 좋아요·저장 수: { pid: { likes, saves } }. 안 되면 마지막으로 받은 것
 const PICK_COUNTS = 'baro-trip:pick-counts';
 export async function loadPickCounts() {
-  let raw;
-  try {
-    raw = await getJson('/pickMeta');
-    try { localStorage.setItem(PICK_COUNTS, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
-  } catch {
-    try { raw = JSON.parse(localStorage.getItem(PICK_COUNTS)); } catch { raw = null; }
-  }
+  const { raw } = await fetchCached('/pickMeta', PICK_COUNTS).catch(() => ({ raw: null }));
   const num = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
   return Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {})
     .map(([pid, v]) => [pid, { likes: num(v?.likes), saves: num(v?.saves) }]));
@@ -105,34 +106,34 @@ export async function loadMarks() {
   return { liked: new Set(Object.keys(liked ?? {})), saved: new Set(Object.keys(saved ?? {})) };
 }
 
-// 좋아요(kind: liked) 또는 저장(saved)을 켜고 끈다. 수는 표시와 함께 1씩만 바꿀 수 있어서,
-// 그사이 다른 사람이 바꿨으면 지금 수를 다시 받아 한 번 더 해 본다. 바뀐 뒤의 수를 돌려준다.
-export async function setMark(kind, pid, on) {
-  const { me, token } = await signed();
-  const field = kind === 'liked' ? 'likes' : 'saves';
+// 내 기록(mark: 좋아요·저장·팔로우)을 켜고 끄면서 그 수(count)를 함께 1씩만 바꾼다(규칙이 그것만 허락한다).
+// 그사이 다른 사람이 바꿨으면 지금 수를 다시 받아 세 번까지 해 본다. 바뀐 뒤의 수를 돌려준다.
+// dropMark: 수가 이미 0이거나 수를 못 바꿀 때(상대가 지워졌을 때) 내 기록만이라도 지운다.
+async function bump(mark, count, on, token, { dropMark = false } = {}) {
   for (let tries = 0; tries < 3; tries += 1) {
-    const now = Math.max(0, Number(await getJson(`/${countsOf(pid)}/${pid}/${field}`)) || 0);
+    const now = Math.max(0, Number(await getJson(`/${count}`)) || 0);
     const next = on ? now + 1 : now - 1;
-    if (next < 0) return 0;
-    if (await patch({ [`${kind}/${me.uid}/${pid}`]: on ? Date.now() : null, [`${countsOf(pid)}/${pid}/${field}`]: next }, token)) return next;
+    if (next < 0) {
+      if (dropMark) await patch({ [mark]: null }, token);
+      return 0;
+    }
+    if (await patch({ [mark]: on ? Date.now() : null, [count]: next }, token)) return next;
+    if (dropMark && !on && await patch({ [mark]: null }, token)) return now;
   }
   throw new Error('잠시 뒤 다시 눌러 주세요.');
+}
+
+// 좋아요(kind: liked) 또는 저장(saved)을 켜고 끈다. 바뀐 뒤의 수를 돌려준다.
+export async function setMark(kind, pid, on) {
+  const { me, token } = await signed();
+  return bump(`${kind}/${me.uid}/${pid}`, `${countsOf(pid)}/${pid}/${kind === 'liked' ? 'likes' : 'saves'}`, on, token);
 }
 
 /* ---------- 여행자 프로필과 팔로우 ---------- */
 
 // 모든 여행자 프로필: Map(uid → 프로필). 인터넷이 안 되면 마지막으로 받은 것
 export async function loadCreators() {
-  try {
-    const raw = await getJson('/creators');
-    try { localStorage.setItem(CREATORS, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
-    return normalizeCreators(raw);
-  } catch (error) {
-    let cached = null;
-    try { cached = JSON.parse(localStorage.getItem(CREATORS)); } catch { /* 없음 */ }
-    if (!cached) throw error;
-    return normalizeCreators(cached);
-  }
+  return normalizeCreators((await fetchCached('/creators', CREATORS)).raw);
 }
 
 // 이 닉네임을 쓰는 사람의 uid(없으면 null)
@@ -172,21 +173,10 @@ export async function loadFollows() {
   return new Set(Object.keys((await getJson(`/follows/${me.uid}`, token)) ?? {}));
 }
 
-// 팔로우를 켜고 끈다. 팔로워 수는 기록과 함께 1씩만 바뀐다(좋아요와 같은 방식). 바뀐 뒤의 수를 돌려준다.
+// 팔로우를 켜고 끈다. 상대가 프로필을 지웠으면 내 기록만 지운다. 바뀐 뒤의 팔로워 수를 돌려준다.
 export async function setFollow(uid, on) {
   const { me, token } = await signed();
-  for (let tries = 0; tries < 3; tries += 1) {
-    const now = Math.max(0, Number(await getJson(`/creators/${uid}/followers`)) || 0);
-    const next = on ? now + 1 : now - 1;
-    if (next < 0) {
-      // 상대가 프로필을 지웠으면 내 기록만 지운다.
-      await patch({ [`follows/${me.uid}/${uid}`]: null }, token);
-      return 0;
-    }
-    if (await patch({ [`follows/${me.uid}/${uid}`]: on ? Date.now() : null, [`creators/${uid}/followers`]: next }, token)) return next;
-    if (!on && await patch({ [`follows/${me.uid}/${uid}`]: null }, token)) return now;
-  }
-  throw new Error('잠시 뒤 다시 눌러 주세요.');
+  return bump(`follows/${me.uid}/${uid}`, `creators/${uid}/followers`, on, token, { dropMark: true });
 }
 
 // 계정을 지우기 전에: 내가 공개한 일정을 내리고, 좋아요·저장 기록을 지운다(숫자도 하나씩 줄인다).

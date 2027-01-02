@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DESTS, destsOf, destsOfTrip, forMe, matchScore, profileOf, rankDests, seasonOf, similarTo } from '../js/discover.js';
+import { DESTS, destsOf, destsOfTrip, forMe, matchScore, profileOf, rankDests, similarTo } from '../js/discover.js';
 import { PICKS } from '../js/picks.js';
 import { filterBoard } from '../js/publish.js';
 
@@ -9,8 +9,6 @@ const E = (pid, o) => ({ pid, title: '', city: '', country: 'JP', summary: [], t
 test('여행지 목록: 키가 겹치지 않고 가기 좋은 달이 1~12', () => {
   assert.equal(new Set(DESTS.map((d) => d.key)).size, DESTS.length);
   for (const d of DESTS) assert.ok(d.months.length && d.months.every((m) => m >= 1 && m <= 12), d.key);
-  assert.equal(seasonOf(12), 'winter');
-  assert.equal(seasonOf(4), 'spring');
 });
 
 test('일정이 다녀온 여행지는 나라가 같고 이름이 나오는 곳', () => {
@@ -39,8 +37,6 @@ test('이번 달과 계절 여행지', () => {
   // 그달에 다녀온 공개 일정이 있는 곳이 앞에 온다
   const withTrip = rankDests([E('a', { country: 'TH', city: '방콕', month: '2027-01' })], { mode: 'month', month: 1 });
   assert.equal(withTrip[0].key, 'bangkok');
-  const summer = rankDests([], { mode: 'summer' });
-  assert.ok(summer.some((d) => d.key === 'swiss') && !summer.some((d) => d.key === 'chiangmai'));
 });
 
 test('여행지로 거르기', () => {

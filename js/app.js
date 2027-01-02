@@ -2151,7 +2151,6 @@ const showList = (on) => (on ? showPage('list') : page() !== 'trip' && showPage(
 
 // 2026.12.26 (토) ~ 12.29 (화)
 const dotDate = (d) => `${d.slice(5, 7)}.${d.slice(8, 10)} (${weekday(d)})`;
-const tripDates = (start, days) => `${start.slice(0, 4)}.${dotDate(start)} ~ ${dotDate(addDays(start, days - 1))}`;
 const nights = (days) => (days > 1 ? `${days - 1}박 ${days}일` : '당일치기');
 
 // 여행 한 줄: 작은 표지 사진, 이름과 깃발, 날짜, D-day·할 일·공유 상태, 더보기 메뉴.

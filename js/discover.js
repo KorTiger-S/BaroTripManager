@@ -48,13 +48,6 @@ export const DESTS = [
 const BY_KEY = new Map(DESTS.map((d) => [d.key, d]));
 export const destOf = (key) => BY_KEY.get(key) ?? null;
 
-export const SEASONS = {
-  spring: { name: '봄', months: [3, 4, 5] },
-  summer: { name: '여름', months: [6, 7, 8] },
-  autumn: { name: '가을', months: [9, 10, 11] },
-  winter: { name: '겨울', months: [12, 1, 2] },
-};
-export const seasonOf = (month) => Object.keys(SEASONS).find((k) => SEASONS[k].months.includes(month));
 
 const hay = (e) => `${e.city ?? ''} ${e.title ?? ''} ${(e.summary ?? []).join(' ')}`.toLowerCase();
 
@@ -70,7 +63,7 @@ export function destsOfTrip(t) {
   return destsOf({ country: t.country ?? countryOf(t).code, city: t.place ?? '', title: t.title ?? '', summary: [] });
 }
 
-// 여행지 줄: mode는 hot(인기), month(이번 달), 계절 키(spring 등). where는 all/home/abroad.
+// 여행지 줄: mode는 hot(인기) 또는 month(이번 달 추천). where는 all/home/abroad.
 // list는 공개 일정과 바로 추천을 합친 것. 각 여행지에 count(다녀온 일정 수)를 붙여 돌려준다.
 export function rankDests(list, { mode = 'hot', where = 'all', month = new Date().getMonth() + 1 } = {}) {
   const score = new Map(DESTS.map((d) => [d.key, { count: 0, heat: 0, inMonth: 0 }]));
@@ -84,10 +77,9 @@ export function rankDests(list, { mode = 'hot', where = 'all', month = new Date(
     }
   }
   const order = new Map(DESTS.map((d, i) => [d.key, i]));
-  const wanted = mode === 'hot' ? null : mode === 'month' ? [month] : SEASONS[mode]?.months ?? null;
   return DESTS
     .filter((d) => (where === 'home' ? d.country === 'KR' : where === 'abroad' ? d.country !== 'KR' : true))
-    .filter((d) => !wanted || (mode === 'month' ? d.months.includes(month) : wanted.filter((x) => d.months.includes(x)).length >= 2))
+    .filter((d) => mode !== 'month' || d.months.includes(month))
     .map((d) => ({ ...d, ...score.get(d.key) }))
     .sort((a, b) => (mode === 'month' ? b.inMonth - a.inMonth : 0) || b.heat - a.heat || order.get(a.key) - order.get(b.key));
 }
