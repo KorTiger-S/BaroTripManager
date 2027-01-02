@@ -1475,7 +1475,13 @@ noscript { display: block; padding: 24px var(--pad); }
 .trip-row-foot .pub-author { position: relative; z-index: 2; gap: 6px; font-size: .8125rem; color: var(--soft); text-decoration: none; }
 .trip-row-foot .pub-author img:not(.creator-face) { width: 22px; height: 22px; padding: 1px; }
 .trip-row-foot a.pub-author:hover span { text-decoration: underline; }
-.trip-row-foot .mark { min-height: 32px; padding: 0 6px; font-size: .8125rem; }
+/* 목록 카드의 좋아요·저장: 자세히 보기처럼 동그란 아이콘 단추(옅은 바탕, 누르면 빨간 하트·파란 책갈피) */
+.marks:not(.hero) { gap: 6px; }
+.marks:not(.hero) .mark { min-height: 32px; padding: 0 10px 0 8px; background: color-mix(in srgb, var(--soft) 10%, transparent); color: var(--soft); }
+.marks:not(.hero) .mark:hover { background: color-mix(in srgb, var(--soft) 18%, transparent); }
+.marks:not(.hero) .mark.like.on { color: #e5484d; background: color-mix(in srgb, #e5484d 13%, transparent); }
+.marks:not(.hero) .mark.save.on { color: var(--sign); background: color-mix(in srgb, var(--sign) 13%, transparent); }
+.trip-row-foot .mark { font-size: .8125rem; }
 .trip-row-foot .mark::before { width: 16px; height: 16px; }
 
 /* 여행지별 일정 보관소(추천 장소) */
