@@ -1,7 +1,7 @@
 // 여행 홈(#home)과 공개 일정 자세히 보기(#p=번호), 여행자 페이지(#u=uid), 일정 공개하기 창.
 // 앱의 다른 부분(알림, 대화상자, 로그인 창, 새 여행 만들기)은 initExplore로 받아 쓴다.
 import { account } from './account.js';
-import { loadBoard, loadCover, loadEntry, loadMarks, publish, report, setMark, unpublish } from './community.js';
+import { loadBoard, loadCover, loadEntry, loadMarks, loadPickCounts, publish, report, setMark, unpublish } from './community.js';
 import { countryOf, coverOf, flagOf } from './country.js';
 import { destOf, destsOf, forMe, hasProfile, profileOf, rankDests, similarTo } from './discover.js';
 import { h, scroller } from './dom.js';
@@ -79,14 +79,25 @@ export function initExplore(deps) {
 
 /* ---------- 여행 홈 ---------- */
 
+// 바로트립 추천 일정의 좋아요·저장 수를 받아 PICKS에 넣는다.
+let picksAt = 0;
+function loadPicks() {
+  return loadPickCounts().then((counts) => {
+    for (const p of PICKS) Object.assign(p, counts[p.pid] ?? { likes: 0, saves: 0 });
+    picksAt = Date.now();
+  }).catch(() => {});
+}
+
 async function refresh(force = false) {
   const people = refreshCreators(force);
   if (force || !board || Date.now() - board.at >= FRESH_MS) {
+    const picks = loadPicks();
     try {
       board = { ...(await loadBoard()), at: Date.now() };
     } catch {
       board = board ?? { list: [], offline: true, failed: true, at: 0 };
     }
+    await picks;
   }
   await people;
   const me = account();
@@ -223,7 +234,9 @@ function tripTabs(all, p) {
   }
   if (hasProfile(p)) tabs.push(['match', '나와 비슷한', (list) => forMe([...list, ...filterBoard(PICKS, view)], p, { skip, limit: 50 })]);
   if (me && feedOf(all, following()).length) tabs.push(['feed', '팔로우 소식', (list) => feedOf(list, following())]);
-  if (marks?.saved.size && all.some((e) => marks.saved.has(e.pid))) tabs.push(['saved', '저장한 일정', (list) => list.filter((e) => marks.saved.has(e.pid))]);
+  // 저장한 일정에는 저장한 바로트립 추천 일정도 함께 보인다.
+  const savedOf = (list) => [...list, ...filterBoard(PICKS, view)].filter((e) => marks.saved.has(e.pid));
+  if (marks?.saved.size && [...all, ...PICKS].some((e) => marks.saved.has(e.pid))) tabs.push(['saved', '저장한 일정', savedOf]);
   tabs.push(['picks', '바로트립 추천', null]);
   return tabs;
 }
@@ -306,7 +319,6 @@ function coverImg(e) {
 }
 
 function markButtons(e, big = false) {
-  if (e.curated) return null;
   const liked = marks?.liked.has(e.pid);
   const saved = marks?.saved.has(e.pid);
   return h('div', { className: `marks${big ? ' big' : ''}` },
@@ -362,8 +374,8 @@ async function toggle(kind, e) {
     const count = await setMark(kind, e.pid, on);
     if (on) set.add(e.pid);
     else set.delete(e.pid);
-    for (const x of [e, ...(board?.list ?? []).filter((b) => b.pid === e.pid)]) x[kind === 'liked' ? 'likes' : 'saves'] = count;
-    if (kind === 'saved') app.toast(on ? '저장했습니다. 여행 홈의 ‘내가 저장한 일정’에서 다시 볼 수 있어요.' : '저장을 취소했습니다.');
+    for (const x of [e, ...(board?.list ?? []), ...PICKS].filter((b) => b === e || b.pid === e.pid)) x[kind === 'liked' ? 'likes' : 'saves'] = count;
+    if (kind === 'saved') app.toast(on ? '저장했습니다. 여행 홈의 ‘저장한 일정’ 탭에서 다시 볼 수 있어요.' : '저장을 취소했습니다.');
   } catch (error) {
     app.toast(error.message || '잠시 뒤 다시 눌러 주세요.');
   }
@@ -400,6 +412,8 @@ export async function renderPub(pid, known = null) {
     }
   }
   if (account() && !marks) refresh().then(() => { if (shownPid === pid && marks) drawPub(entry, plan); });
+  // 주소로 바로 연 바로트립 추천 일정은 좋아요·저장 수를 받아 다시 그린다.
+  if (pick && !picksAt) loadPicks().then(() => { if (shownPid === pid && picksAt) drawPub(entry, plan); });
   drawPub(entry, plan);
 }
 

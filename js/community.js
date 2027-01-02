@@ -53,6 +53,23 @@ export async function loadBoard() {
   }
 }
 
+// 바로트립 추천 일정(pick-…)의 좋아요·저장 수: { pid: { likes, saves } }. 안 되면 마지막으로 받은 것
+const PICK_COUNTS = 'baro-trip:pick-counts';
+export async function loadPickCounts() {
+  let raw;
+  try {
+    raw = await getJson('/pickMeta');
+    try { localStorage.setItem(PICK_COUNTS, JSON.stringify(raw ?? {})); } catch { /* 다음에 다시 받는다 */ }
+  } catch {
+    try { raw = JSON.parse(localStorage.getItem(PICK_COUNTS)); } catch { raw = null; }
+  }
+  const num = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
+  return Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {})
+    .map(([pid, v]) => [pid, { likes: num(v?.likes), saves: num(v?.saves) }]));
+}
+// 좋아요·저장 수가 있는 곳: 공개 일정은 publicMeta, 바로트립 추천은 pickMeta
+const countsOf = (pid) => (pid.startsWith('pick-') ? 'pickMeta' : 'publicMeta');
+
 export async function loadEntry(pid) {
   const [meta, plan] = await Promise.all([getJson(`/publicMeta/${pid}`), getJson(`/publicPlan/${pid}`)]);
   const [entry] = normalizeBoard(meta ? { [pid]: meta } : {});
@@ -94,10 +111,10 @@ export async function setMark(kind, pid, on) {
   const { me, token } = await signed();
   const field = kind === 'liked' ? 'likes' : 'saves';
   for (let tries = 0; tries < 3; tries += 1) {
-    const now = Math.max(0, Number(await getJson(`/publicMeta/${pid}/${field}`)) || 0);
+    const now = Math.max(0, Number(await getJson(`/${countsOf(pid)}/${pid}/${field}`)) || 0);
     const next = on ? now + 1 : now - 1;
     if (next < 0) return 0;
-    if (await patch({ [`${kind}/${me.uid}/${pid}`]: on ? Date.now() : null, [`publicMeta/${pid}/${field}`]: next }, token)) return next;
+    if (await patch({ [`${kind}/${me.uid}/${pid}`]: on ? Date.now() : null, [`${countsOf(pid)}/${pid}/${field}`]: next }, token)) return next;
   }
   throw new Error('잠시 뒤 다시 눌러 주세요.');
 }
@@ -181,7 +198,7 @@ export async function forgetMe() {
   const marks = await loadMarks();
   for (const kind of ['liked', 'saved']) {
     for (const pid of marks[kind]) {
-      const live = meta[pid]?.info && meta[pid].info.uid !== me.uid;
+      const live = pid.startsWith('pick-') || (meta[pid]?.info && meta[pid].info.uid !== me.uid);
       if (live) await setMark(kind, pid, false).catch(() => {});
       else await patch({ [`${kind}/${me.uid}/${pid}`]: null }, token);
     }

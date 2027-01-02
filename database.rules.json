@@ -394,6 +394,23 @@
         }
       }
     },
+    "pickMeta": {
+      ".read": true,
+      "$pick": {
+        ".validate": "$pick.matches(/^pick-[a-z0-9-]{1,40}$/)",
+        "likes": {
+          ".write": "auth != null && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!root.child('liked/' + auth.uid + '/' + $pick).exists() && newData.parent().parent().parent().child('liked/' + auth.uid + '/' + $pick).exists() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (root.child('liked/' + auth.uid + '/' + $pick).exists() && !newData.parent().parent().parent().child('liked/' + auth.uid + '/' + $pick).exists() && newData.val() === data.val() - 1))"
+        },
+        "saves": {
+          ".write": "auth != null && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!root.child('saved/' + auth.uid + '/' + $pick).exists() && newData.parent().parent().parent().child('saved/' + auth.uid + '/' + $pick).exists() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (root.child('saved/' + auth.uid + '/' + $pick).exists() && !newData.parent().parent().parent().child('saved/' + auth.uid + '/' + $pick).exists() && newData.val() === data.val() - 1))"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "publicPlan": {
       ".read": true,
       "$pid": {
@@ -441,7 +458,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$pid": {
-          ".write": "auth != null && auth.uid === $uid && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === (root.child('publicMeta/' + $pid + '/likes').exists() ? root.child('publicMeta/' + $pid + '/likes').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === root.child('publicMeta/' + $pid + '/likes').val() - 1))",
+          ".write": "auth != null && auth.uid === $uid && (($pid.beginsWith('pick-') && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('pickMeta/' + $pid + '/likes').val() === (root.child('pickMeta/' + $pid + '/likes').exists() ? root.child('pickMeta/' + $pid + '/likes').val() : 0) + 1) : newData.parent().parent().parent().child('pickMeta/' + $pid + '/likes').val() === root.child('pickMeta/' + $pid + '/likes').val() - 1)) || (!$pid.beginsWith('pick-') && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === (root.child('publicMeta/' + $pid + '/likes').exists() ? root.child('publicMeta/' + $pid + '/likes').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/likes').val() === root.child('publicMeta/' + $pid + '/likes').val() - 1))))",
           ".validate": "newData.isNumber()"
         }
       }
@@ -450,7 +467,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$pid": {
-          ".write": "auth != null && auth.uid === $uid && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === (root.child('publicMeta/' + $pid + '/saves').exists() ? root.child('publicMeta/' + $pid + '/saves').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === root.child('publicMeta/' + $pid + '/saves').val() - 1))",
+          ".write": "auth != null && auth.uid === $uid && (($pid.beginsWith('pick-') && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('pickMeta/' + $pid + '/saves').val() === (root.child('pickMeta/' + $pid + '/saves').exists() ? root.child('pickMeta/' + $pid + '/saves').val() : 0) + 1) : newData.parent().parent().parent().child('pickMeta/' + $pid + '/saves').val() === root.child('pickMeta/' + $pid + '/saves').val() - 1)) || (!$pid.beginsWith('pick-') && (newData.exists() ? (!data.exists() && newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === (root.child('publicMeta/' + $pid + '/saves').exists() ? root.child('publicMeta/' + $pid + '/saves').val() : 0) + 1) : (!root.child('publicMeta/' + $pid + '/info').exists() || newData.parent().parent().parent().child('publicMeta/' + $pid + '/saves').val() === root.child('publicMeta/' + $pid + '/saves').val() - 1))))",
           ".validate": "newData.isNumber()"
         }
       }
