@@ -77,3 +77,10 @@ export function scroller(el) {
   update();
   return box;
 }
+
+// 사람 얼굴 동그라미: 사진이 있으면 사진, 없으면 이름 첫 글자
+export function face(m) {
+  return m.photo
+    ? h('img', { className: 'avatar', src: m.photo, alt: '', referrerPolicy: 'no-referrer' })
+    : h('span', { className: 'avatar initial', 'aria-hidden': 'true' }, (m.name || '?').slice(0, 1));
+}
